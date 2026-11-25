@@ -31,7 +31,7 @@ export type WorkflowOverviewProps = {
   isDraft?: boolean;
   /** Shown in a side panel, which has its own header: leaves out the breadcrumbs. */
   isInPanel?: boolean;
-  /** The page's own address: Copy link copies it, and in a side panel the title links there. */
+  /** The workflow's address, for Copy link and Copy as Markdown. A workflow has no full page: its address opens the Workflows page with it slid out, so its title is never a link. */
   fullPageHref?: string;
   /** The workflow's tiles in run order, for Copy as Markdown's Steps. */
   tiles?: WorkflowTileContent[];
@@ -76,7 +76,6 @@ export function WorkflowOverview({
         note={note}
         name={name}
         share={fullPageHref ? {href: fullPageHref, markdown} : undefined}
-        nameHref={isInPanel ? fullPageHref : undefined}
         summary={summary}
         actions={
           <>

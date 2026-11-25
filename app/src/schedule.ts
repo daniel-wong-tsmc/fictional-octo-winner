@@ -74,7 +74,7 @@ export const nextRunText = (d: Date) =>
   `${d.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'})}, ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** "2026-11-23T08:00", for sorting runs by time. */
-const isoMinute = (d: Date) =>
+export const isoMinute = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 /** What a workflow without a schedule says. A schedule is optional; without one it runs only when started. */

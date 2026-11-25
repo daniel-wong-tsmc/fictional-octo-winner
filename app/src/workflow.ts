@@ -31,6 +31,8 @@ export type Workflow = {
   id: number;
   name: string;
   description: string;
+  /** When it was created, as an ISO date and time. The Workflows page lists workflows by it, newest first. */
+  createdAt: string;
   /** When it runs. schedule, nextRun and nextRunAt are read from it with timing() in src/schedule.ts. */
   when: Schedule;
   schedule: string;
@@ -74,6 +76,7 @@ export const MONTHLY_SALES_CLOSE: Workflow = {
   name: 'Monthly sales close',
   description: 'Totals last month’s sales by region, compares them with targets, and sends the summary to Finance once approved.',
   context: 'This workflow prepares the monthly sales close for the Finance team. Report every amount in US dollars, rounded to whole dollars. Use the five sales regions as Sales names them: US, Canada, Europe, UK and Japan. Never drop an order without saying why.',
+  createdAt: '2026-08-20T10:00',
   ...timing(SCHEDULE_PRESETS[0]),
   approver: PEOPLE[0],
   destinations: ['Priya Shah', 'finance@company.com'],
@@ -127,6 +130,7 @@ export const WEEKLY_REVENUE_REPORT: Workflow = {
   name: 'Weekly revenue report',
   description: 'Combines the week’s orders and refunds, converts them to USD, totals revenue by region, and shares total revenue with Monthly sales close.',
   context: 'This workflow reports last week’s revenue, Monday to Sunday. Count an order once, net of its refunds. Convert to US dollars at the rate on the order date. If a file is missing a column you need, stop and say which one rather than guessing.',
+  createdAt: '2026-10-28T14:00',
   ...timing(SCHEDULE_PRESETS[1]),
   approver: PEOPLE[0],
   destinations: ['Priya Shah'],
@@ -190,6 +194,7 @@ export const CUSTOMER_CHURN_LIST: Workflow = {
   name: 'Customer churn list',
   description: 'Flags customers who may leave, groups them by account owner, and sends each owner their list. A draft: it runs once you try it and turn it on.',
   context: 'This workflow helps account owners keep customers who may leave. Only flag a customer with a clear reason from their activity or support tickets. Write for a busy account owner: short, plain and specific.',
+  createdAt: '2026-11-16T11:00',
   ...timing(SCHEDULE_PRESETS[1]),
   nextRun: 'Not turned on yet',
   nextRunAt: '',
@@ -249,6 +254,7 @@ export const AT_RISK_FOLLOW_UPS: Workflow = {
   name: 'At-risk account follow-ups',
   description: 'Takes the at-risk accounts Marco Ruiz’s Pipeline health check shares with you, adds what each account still owes, and sends Finance a ranked follow-up list.',
   context: 'This workflow turns the at-risk accounts Sales shares with us into a follow-up list for Finance. Amounts are in US dollars. Rank by what each account still owes, highest first, and keep each account’s owner so Finance knows who to call.',
+  createdAt: '2026-11-04T09:30',
   ...timing(SCHEDULE_PRESETS[1]),
   approver: PEOPLE[0],
   destinations: ['finance@company.com'],
@@ -333,6 +339,8 @@ export type BuiltWorkflow = {
   nextRun: string;
   nextRunAt: string;
   createdOn: string;
+  /** When it was created, as an ISO date and time, for the Workflows page's order. */
+  createdAt: string;
   /** Stages in run order. Each column runs after the one before it; stages in a column run side by side. */
   columns: BuiltStage[][];
   /** The board it was built on, kept so Edit can reopen it. Opaque outside the builder. */

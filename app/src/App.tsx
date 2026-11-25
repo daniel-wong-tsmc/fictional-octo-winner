@@ -22,7 +22,8 @@ import {TicketPage} from './pages/TicketPage';
 import {ChatPage} from './pages/ChatPage';
 import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
-import {NOW, timing} from './schedule';
+import {NOW, isoMinute, timing} from './schedule';
+import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
 import {PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
 import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
@@ -45,10 +46,19 @@ function firstRunTile(tiles: Record<string, TileRunDetail>): string | undefined 
 
 export default function App() {
   // A route can carry ?tile=<id>, which opens the board with that tile selected.
-  const [route, query = ''] = useHashRoute().split('?');
+  const [hashRoute, hashQuery = ''] = useHashRoute().split('?');
+  // There is no full workflow page: #workflow-N opens the Workflows page with that workflow slid out, so every
+  // link to a workflow (breadcrumbs, step pages, Save, Copy link) still lands on it.
+  const oldWorkflowId = hashRoute.match(/^workflow-(\d+)$/)?.[1];
+  const route = oldWorkflowId ? 'workflows' : hashRoute;
+  const query = oldWorkflowId ? `panel=workflow-${oldWorkflowId}` : hashQuery;
+  useEffect(() => {
+    if (oldWorkflowId) window.history.replaceState(null, '', `#workflows?panel=workflow-${oldWorkflowId}`);
+  }, [oldWorkflowId]);
   const selectTile = new URLSearchParams(query).get('tile') ?? undefined;
-  // #home?panel=<page> opens that page in Home's side panel, such as #home?panel=workflow-1.
-  const panelRoute = route === 'home' ? new URLSearchParams(query).get('panel') : null;
+  // #home?panel=<page> opens that page in the side panel over Home, such as #home?panel=workflow-1; the
+  // Workflows page does the same for its workflows (#workflows?panel=workflow-1).
+  const panelRoute = route === 'home' || route === 'workflows' ? new URLSearchParams(query).get('panel') : null;
   // #workflow-new?data=<id> starts a new workflow with data someone shared as its first input.
   const startData = new URLSearchParams(query).get('data') ?? undefined;
   const openChat = CHATS.find(c => route === `chat-${c.id}`) ?? null;
@@ -62,7 +72,6 @@ export default function App() {
   // Workflows saved from the board.
   const [built, setBuilt] = useState<BuiltWorkflow[]>([]);
   const toast = useToast();
-  const pageId = Number(route.match(/^workflow-(\d+)$/)?.[1] ?? NaN);
   const editId = Number(route.match(/^workflow-edit-(\d+)$/)?.[1] ?? NaN);
   /**
    * A prefilled workflow's schedule as last saved from its board. A draft keeps its schedule but has no next
@@ -94,18 +103,18 @@ export default function App() {
     }
     const id = Math.max(...PREFILLED_WORKFLOWS.map(w => w.id), ...built.map(w => w.id)) + 1;
     const createdOn = longDate(NOW);
-    setBuilt(prev => [...prev, {id, name, columns, saved, ...timing(saved.when), createdOn}]);
+    setBuilt(prev => [...prev, {id, name, columns, saved, ...timing(saved.when), createdOn, createdAt: isoMinute(NOW)}]);
     window.location.hash = `workflow-${id}`;
   };
   const deleteBuilt = (w: BuiltWorkflow) => {
     setBuilt(prev => prev.filter(x => x.id !== w.id));
-    window.location.hash = 'home';
+    window.location.hash = route === 'workflows' ? 'workflows' : 'home';
     toast({body: `${w.name} is deleted.`});
   };
   const deletePrefilled = (p: (typeof prefilled)[number]) => {
     setPrefilled(prev => prev.filter(x => x !== p));
     setTasks(prev => prev.filter(t => TICKETS[t.ticketId].workflow !== p.workflow.name));
-    window.location.hash = 'home';
+    window.location.hash = route === 'workflows' ? 'workflows' : 'home';
     toast({body: `${p.name} is deleted.`});
   };
 
@@ -134,8 +143,6 @@ export default function App() {
     ),
   );
 
-  const ticketMatch = route.match(/^ticket-(\d+)$/);
-  const ticketId = ticketMatch ? Number(ticketMatch[1]) : null;
   // Home's board: every workflow's next and last run, and every task read from its ticket.
   const boardWorkflows: BoardWorkflow[] = [
     ...prefilled.map(p => ({
@@ -149,6 +156,11 @@ export default function App() {
       lastStopped: p.workflow.runs[0]?.result === 'stopped' ? p.workflow.runs[0].started : undefined,
     })),
     ...built.map(w => ({key: `b${w.id}`, name: w.name, schedule: w.schedule, nextRunAt: w.nextRunAt, href: `#workflow-${w.id}`, sharedInputs: sharedInputsOf(w.saved as SavedBoard)})),
+  ];
+  // The Workflows page: every workflow with its status, schedule and when it was created.
+  const workflowRows: WorkflowListRow[] = [
+    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
+    ...built.map(w => ({id: w.id, name: w.name, status: 'on' as const, schedule: w.schedule, nextRunAt: w.nextRunAt, createdAt: w.createdAt})),
   ];
   const homeItems = boardItems(tasks, approved, boardWorkflows, SHARED_DATA);
   const openCount = attentionCount(homeItems);
@@ -227,20 +239,10 @@ export default function App() {
             <SideNavItem
               label="Workflows"
               icon={Workflow}
-              collapsible={{defaultIsCollapsed: false}}
-              actions={<IconButton label="New workflow" tooltip="New workflow" icon={<Icon icon={Plus} />} href="#workflow-new" variant="ghost" size="sm" />}>
-              {prefilled.map(p => (
-                <SideNavItem
-                  key={p.workflow.id}
-                  label={p.name}
-                  href={`#workflow-${p.workflow.id}`}
-                  isSelected={pageId === p.workflow.id || editId === p.workflow.id || runOf === p || (ticketId !== null && TICKETS[ticketId]?.workflow === p.workflow.name)}
-                />
-              ))}
-              {built.map(w => (
-                <SideNavItem key={w.id} label={w.name} href={`#workflow-${w.id}`} isSelected={route === `workflow-${w.id}` || route === `workflow-edit-${w.id}`} />
-              ))}
-            </SideNavItem>
+              href="#workflows"
+              isSelected={route === 'workflows' || route === 'workflow-new' || !Number.isNaN(editId) || !!runOf}
+              actions={<IconButton label="New workflow" tooltip="New workflow" icon={<Icon icon={Plus} />} href="#workflow-new" variant="ghost" size="sm" />}
+            />
           </SideNavSection>
           {/* The lower part of the sidebar: past conversations with the agent, newest first. */}
           <SideNavSection title="Chat history">
@@ -291,6 +293,11 @@ export default function App() {
           library={library}
           onTurnOn={turnOn}
         />
+      ) : route === 'workflows' ? (
+        <>
+          <WorkflowsPage rows={workflowRows} openId={Number(panelRoute?.match(/^workflow-(\d+)$/)?.[1] ?? NaN)} />
+          <HomePanel route={panel ? panelRoute : null} title={panel?.title ?? ''} page={panel?.page} onClose={() => (window.location.hash = 'workflows')} />
+        </>
       ) : openChat ? (
         <ChatPage key={openChat.id} chat={openChat} />
       ) : (
