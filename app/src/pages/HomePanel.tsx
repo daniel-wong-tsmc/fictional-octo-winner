@@ -1,4 +1,4 @@
-import {useRef, type ReactNode} from 'react';
+import {useEffect, useRef, useState, type ReactNode} from 'react';
 import {Drawer, DrawerHeader} from '@astryxdesign/core/Drawer';
 import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
 import {ResizeHandle, useResizable} from '@astryxdesign/core/Resizable';
@@ -43,13 +43,36 @@ export function HomePanel({route, title, page, onClose}: {route: string | null; 
   const shown = last.current;
   // The width is kept as a share of the window, and only once the person drags it, so a panel first opened in
   // a small window doesn't stay small in a big one.
+  // The window's width now, not when the page loaded: the page can load in a small window (or a small pane)
+  // that grows later, and the panel's size and limit follow it.
+  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWindowWidth(window.innerWidth);
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
+  const widthFor = (w: number) => Math.min(Math.max(MIN_WIDTH, Math.round(w * savedShare())), Math.max(MIN_WIDTH, w - HOME_REVEAL));
+  const isAutoSizing = useRef(false);
   const resizable = useResizable({
-    defaultSize: Math.max(MIN_WIDTH, Math.round(window.innerWidth * savedShare())),
+    defaultSize: widthFor(windowWidth),
     minSize: MIN_WIDTH,
-    maxSize: Math.max(MIN_WIDTH, window.innerWidth - HOME_REVEAL),
-    onSizeChange: size => saveShare(size / window.innerWidth),
+    maxSize: Math.max(MIN_WIDTH, windowWidth - HOME_REVEAL),
+    // Only a drag (or a key step) by the person is remembered, not the resize() below.
+    onSizeChange: size => {
+      if (!isAutoSizing.current) saveShare(size / window.innerWidth);
+    },
   });
   const isOpen = !!route && !!page;
+  // Each time it opens, and whenever the window changes size, the panel takes its share of the window.
+  const {resize} = resizable;
+  useEffect(() => {
+    if (!isOpen) return;
+    isAutoSizing.current = true;
+    resize(widthFor(windowWidth));
+    isAutoSizing.current = false;
+    // widthFor only reads the window width and the saved share.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, windowWidth, resize]);
 
   return (
     <Drawer
