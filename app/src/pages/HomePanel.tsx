@@ -4,9 +4,26 @@ import {Layout, LayoutContent} from '@astryxdesign/core/Layout';
 import {ResizeHandle, useResizable} from '@astryxdesign/core/Resizable';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 
-/** The panel starts at three quarters of the screen and can be dragged between the two limits. The last width is remembered. */
+/** The panel starts at three quarters of the window and can be dragged between the two limits. A dragged width is remembered as a share of the window. */
 const DEFAULT_SHARE = 0.75;
 const MIN_WIDTH = 420;
+const SHARE_KEY = 'home-panel-share';
+/** The share of the window the person last dragged the panel to, or 75%. */
+function savedShare(): number {
+  try {
+    const v = Number(window.localStorage.getItem(SHARE_KEY));
+    return v > 0.2 && v <= 1 ? v : DEFAULT_SHARE;
+  } catch {
+    return DEFAULT_SHARE;
+  }
+}
+function saveShare(share: number) {
+  try {
+    window.localStorage.setItem(SHARE_KEY, String(share));
+  } catch {
+    // Storage can be blocked; the panel then just opens at 75%.
+  }
+}
 /** How much of Home stays visible when the panel is dragged as wide as it goes. */
 const HOME_REVEAL = 160;
 
@@ -24,12 +41,13 @@ export function HomePanel({route, title, page, onClose}: {route: string | null; 
   const last = useRef<{route: string; title: string; page: ReactNode} | null>(null);
   if (route && page) last.current = {route, title, page};
   const shown = last.current;
+  // The width is kept as a share of the window, and only once the person drags it, so a panel first opened in
+  // a small window doesn't stay small in a big one.
   const resizable = useResizable({
-    defaultSize: Math.max(MIN_WIDTH, Math.round(window.innerWidth * DEFAULT_SHARE)),
+    defaultSize: Math.max(MIN_WIDTH, Math.round(window.innerWidth * savedShare())),
     minSize: MIN_WIDTH,
     maxSize: Math.max(MIN_WIDTH, window.innerWidth - HOME_REVEAL),
-    // A new key, so widths saved before the 75% default don't hold the panel narrow.
-    autoSaveId: 'home-panel-width-75',
+    onSizeChange: size => saveShare(size / window.innerWidth),
   });
   const isOpen = !!route && !!page;
 
