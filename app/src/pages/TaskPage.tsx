@@ -11,7 +11,7 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowUpRight, CalendarCheck, ChevronRight, CircleArrowRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
+import {ArrowUpRight, CalendarCheck, ChevronRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES, type StatusKey} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
@@ -43,25 +43,11 @@ export function taskWhen(t: WorkTask): string {
  * for this task only, in place of an input's usual source), and the tasks linked to it upstream and
  * downstream, each with its status. Opens in the side panel from Home, like every page there.
  */
-/** What the task waits on next, in a few words. */
-function nextStep(t: WorkTask, workflow: TaskWorkflow | null, upstream: TaskLink[]): string {
-  if (!workflow) return 'Pick a workflow';
-  if (workflow.isDraft && !hasRun(t)) return 'Turn on its workflow';
-  if (t.state === 'scheduled') return t.at ? `Runs ${shortDateTime(t.at)}` : 'Its next run';
-  if (t.state === 'notStarted') return 'Run it when its data is ready';
-  if (t.state === 'needsApproval') return 'Approval on its step page';
-  if (t.state === 'failed') return 'Fix the failed step on its step page';
-  if (t.state === 'upstreamFailed') {
-    const broken = upstream.find(u => u.status === 'failed');
-    return broken ? `Waiting on ${broken.title} to run again` : 'Waiting on its upstream data';
-  }
-  return 'Nothing, it’s done';
-}
-
-export function TaskPage({task, workflows, upstream, downstream, runHref, onRename, onSetWorkflow, onImport, onExtraFiles, onChange, isInPanel, fullPageHref}: {
+export function TaskPage({task, workflows, downstream, runHref, onRename, onSetWorkflow, onImport, onExtraFiles, onChange, isInPanel, fullPageHref}: {
   task: WorkTask;
   workflows: TaskWorkflow[];
-  upstream: TaskLink[];
+  /** Tasks and shared data this task's data comes from. Not shown on the page. */
+  upstream?: TaskLink[];
   downstream: TaskLink[];
   /** The task's run on the board, when it has one. */
   runHref?: string;
@@ -93,7 +79,6 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
   const removed = task.sendToRemoved ?? [];
   const added = (task.sendToAdded ?? []).filter(p => !usual.includes(p));
   const dueText = due ? `${shortDate(due)}${overdue ? ', overdue' : ''}` : 'Not set';
-  const next = nextStep(task, workflow, upstream);
   const details = [
     {label: 'Workflow', icon: WorkflowIcon, value: workflow?.name ?? 'Not picked yet', text: workflow?.name ?? 'Not picked yet'},
     {
@@ -107,7 +92,6 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
       ),
       text: dueText,
     },
-    {label: 'Next', icon: CircleArrowRight, value: next, text: next},
   ];
   // A workflow that uses this task's output has it once the task is done; until then it waits.
   const usedByStatus: TaskLink['status'] = isDone ? 'ready' : {tone: 'info', label: 'Waiting for your data'};
