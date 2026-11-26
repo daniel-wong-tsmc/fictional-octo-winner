@@ -183,7 +183,13 @@ export default function App() {
     });
     return {
       upstream: [...upstreamOf(task, tasks).map(asLink), ...sharedUp],
-      downstream: [...task.feeds.flatMap(id => tasks.filter(t => t.id === id)).map(asLink), ...colleagueDown],
+      // Downstream is by workflow: its name and owner. The page says whether it has this task's output yet.
+      downstream: [
+        ...[...new Set(task.feeds.flatMap(id => tasks.filter(t => t.id === id)).map(t => t.workflowId))].flatMap(id =>
+          id === null ? [] : [{key: `wf-${id}`, title: workflowName(id), kind: 'task' as const, note: `Owner: ${personName(PEOPLE[0])}`, status: 'neverRun' as const, href: open(`workflow-${id}`)}],
+        ),
+        ...colleagueDown.map(c => ({...c, note: `Owner: ${personName(workflowOwner(c.title) ?? '')}`})),
+      ],
     };
   };
   const addTask = () => {

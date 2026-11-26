@@ -3,7 +3,6 @@
 // not workflows. A schedule makes a task for each run; people can also add their own.
 
 import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
-import {PEOPLE} from './workflow';
 import {NOW} from './schedule';
 
 /**
@@ -31,10 +30,6 @@ export type WorkTask = {
   imports: Record<string, string>;
   /** More files added for this task only, beyond the workflow's inputs. Its AI steps can read them. */
   extraFiles?: string[];
-  /** The data period it covers, such as "November 2026", before it has a run period. A run's period wins. */
-  covers?: string;
-  /** Who is answerable for it, one of PEOPLE. Unset: its workflow's owner (you, for your workflows). */
-  owner?: string;
   /** When its output is needed, "YYYY-MM-DD". Unset: two business days after it runs. */
   due?: string;
   /**
@@ -51,22 +46,22 @@ export type WorkTask = {
 export const TASK_LIST: WorkTask[] = [
   // Monthly sales close (workflow 1): each month's close, plus a one-off rerun of October on restated orders.
   {id: 'oct-close', title: 'October close', workflowId: 1, origin: 'schedule', state: 'needsApproval', at: '2026-11-02T08:30', period: 'October 2026', ticketId: 3, imports: {}, feeds: [], createdAt: '2026-10-01T09:12'},
-  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': 'EMEA orders, restated Oct 2026.xlsx'}, extraFiles: ['EMEA restatement note.pdf'], covers: 'October 2026', owner: PEOPLE[1], due: '2026-11-24', sendToRemoved: ['finance@company.com'], feeds: [], createdAt: '2026-11-17T15:20'},
-  {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, covers: 'November 2026', feeds: [], createdAt: '2026-11-02T08:30'},
+  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': 'EMEA orders, restated Oct 2026.xlsx'}, extraFiles: ['EMEA restatement note.pdf'], due: '2026-11-24', sendToRemoved: ['finance@company.com'], feeds: [], createdAt: '2026-11-17T15:20'},
+  {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, feeds: [], createdAt: '2026-11-02T08:30'},
   {id: 'sep-close', title: 'September close', workflowId: 1, origin: 'schedule', state: 'done', at: '2026-10-01T09:12', period: 'September 2026', imports: {}, feeds: [], createdAt: '2026-09-02T14:40'},
   // Weekly revenue report (workflow 2): each week's report feeds that month's close its total revenue.
   {id: 'wk-oct26', title: 'Week of Oct 26', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-02T09:48', period: 'Week of Oct 26', imports: {}, feeds: ['oct-close'], createdAt: '2026-10-28T14:00'},
   {id: 'wk-nov2', title: 'Week of Nov 2', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-09T10:05', period: 'Week of Nov 2', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-02T09:48'},
   {id: 'wk-nov9', title: 'Week of Nov 9', workflowId: 2, origin: 'schedule', state: 'failed', at: '2026-11-16T09:12', period: 'Week of Nov 9', ticketId: 1, imports: {}, feeds: ['nov-close'], createdAt: '2026-11-09T10:05'},
-  {id: 'wk-nov16', title: 'Week of Nov 16', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, covers: 'Week of Nov 16', feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
+  {id: 'wk-nov16', title: 'Week of Nov 16', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
   // At-risk account follow-ups (workflow 4): reads Marco Ruiz's At-risk accounts.
   {id: 'fu-nov2', title: 'Follow-ups, week of Nov 2', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
   {id: 'fu-nov9', title: 'Follow-ups, week of Nov 9', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
-  {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, covers: 'Week of Nov 16', feeds: [], createdAt: '2026-11-16T08:00'},
+  {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
   // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
-  {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, covers: 'November 2026', feeds: [], createdAt: '2026-11-16T11:30'},
+  {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
   // Added without a workflow yet: Priya's new Q4 targets arrived, and someone needs to choose what checks them.
-  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, covers: 'Q4 2026', due: '2026-11-27', feeds: [], createdAt: '2026-11-17T09:45'},
+  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, due: '2026-11-27', feeds: [], createdAt: '2026-11-17T09:45'},
 ];
 
 /** A task's state in the shared status words. A task that couldn't run is Failed, like its run. */
@@ -84,12 +79,6 @@ export const hasRun = (t: WorkTask) => t.state === 'needsApproval' || t.state ==
 
 /** The tasks whose output this task uses: every task that lists it in feeds. */
 export const upstreamOf = (task: WorkTask, all: WorkTask[]) => all.filter(t => t.feeds.includes(task.id));
-
-/** The data period a task covers: its run's period, else what it was set to cover. */
-export const taskCovers = (t: WorkTask) => t.period ?? t.covers;
-
-/** Who owns a task: its own owner, else its workflow's owner. Every workflow in Home is yours. */
-export const taskOwner = (t: WorkTask) => t.owner ?? PEOPLE[0];
 
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

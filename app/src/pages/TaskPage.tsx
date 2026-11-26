@@ -11,13 +11,12 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowUpRight, CalendarCheck, CalendarRange, ChevronRight, CircleArrowRight, Database, FilePlus, History, Paperclip, Play, Send, Upload, User} from 'lucide-react';
+import {ArrowUpRight, CalendarCheck, ChevronRight, CircleArrowRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES, type StatusKey} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
-import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskCovers, taskDue, taskOwner, taskSendTo, type WorkTask} from '../workTasks';
+import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
-import {PEOPLE} from '../workflow';
 import {SEND_SOURCE} from './WorkflowBuilder';
 
 /** A workflow a task can run, with its input tiles, as the task page needs it. */
@@ -87,27 +86,31 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
   const status = workflow?.isDraft && !locked ? 'draft' : TASK_STATUS[task.state];
   const when = taskWhen(task);
   const isDone = task.state === 'done';
-  const covers = taskCovers(task);
   const due = taskDue(task);
   const overdue = isOverdue(task);
   const usual = workflow?.sendTo ?? [];
-  const sendTo = taskSendTo(task, usual);
   const changed = sendToChanged(task);
   const removed = task.sendToRemoved ?? [];
   const added = (task.sendToAdded ?? []).filter(p => !usual.includes(p));
-  const sendToText = !workflow ? 'Pick a workflow first' : sendTo.length ? sendTo.join(', ') : 'Nobody yet';
+  const dueText = due ? `${shortDate(due)}${overdue ? ', overdue' : ''}` : 'Not set';
+  const next = nextStep(task, workflow, upstream);
   const details = [
-    {label: 'Covers', icon: CalendarRange, value: covers ?? 'Not set', text: covers ?? 'Not set'},
-    {label: 'Owner', icon: User, value: taskOwner(task), text: taskOwner(task)},
-    {label: 'Due', icon: CalendarCheck, value: due ? `${shortDate(due)}${overdue ? ', overdue' : ''}` : 'Not set', text: due ? `${shortDate(due)}${overdue ? ', overdue' : ''}` : 'Not set'},
-    {label: 'Next', icon: CircleArrowRight, value: nextStep(task, workflow, upstream), text: nextStep(task, workflow, upstream)},
+    {label: 'Workflow', icon: WorkflowIcon, value: workflow?.name ?? 'Not picked yet', text: workflow?.name ?? 'Not picked yet'},
     {
-      label: 'Sends to',
-      icon: Send,
-      value: changed && workflow ? <VStack gap={0}><Text>{sendToText}</Text><Text type="supporting">Changed for this task</Text></VStack> : sendToText,
-      text: `${sendToText}${changed && workflow ? ' (changed for this task)' : ''}`,
+      label: 'Due',
+      icon: CalendarCheck,
+      value: isDone ? dueText : (
+        <VStack gap={0.5}>
+          <DateInput label="Due" isLabelHidden width={200} value={due as Parameters<typeof DateInput>[0]['value']} onChange={v => onChange({due: v})} />
+          {overdue && <StatusText status={{tone: 'error', label: 'Overdue'}} />}
+        </VStack>
+      ),
+      text: dueText,
     },
+    {label: 'Next', icon: CircleArrowRight, value: next, text: next},
   ];
+  // A workflow that uses this task's output has it once the task is done; until then it waits.
+  const usedByStatus: TaskLink['status'] = isDone ? 'ready' : {tone: 'info', label: 'Waiting for your data'};
   const summary = workflow
     ? `Runs ${workflow.name}${dataCount ? ' with data imported for this task' : ' on its usual data'}.`
     : 'Pick the workflow this task runs.';
@@ -139,10 +142,9 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
           name: task.title,
           status: (typeof status === 'string' ? STATUSES[status].label : status),
           summary,
-          details: [{label: 'Workflow', value: workflow?.name ?? 'Not picked yet'}, ...details.map(d => ({label: d.label, value: d.text}))],
+          details: details.map(d => ({label: d.label, value: d.text})),
           sections: [
-            {title: 'Upstream', body: upstream.map(u => `- ${u.title}: ${typeof u.status === 'string' ? STATUSES[u.status].label : u.status.label}`).join('\n') || 'None'},
-            {title: 'Downstream', body: downstream.map(u => `- ${u.title}: ${typeof u.status === 'string' ? STATUSES[u.status].label : u.status.label}`).join('\n') || 'None'},
+            {title: 'Workflows that use this output', body: downstream.map(u => `- ${u.title} (${u.note}): ${isDone ? 'Ready' : 'Waiting for your data'}`).join('\n') || 'None'},
           ],
         })} : undefined}
         summary={summary}
@@ -163,22 +165,9 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
         }
       />
 
-      <OverviewSection title="Task" description={locked ? 'Its workflow is locked: this task has run, and its runs, step pages and outputs belong to it.' : 'What it covers, who owns it, when it’s due, and the workflow it runs. You can change the workflow until it runs.'}>
+      <OverviewSection title="Workflow" description={locked ? 'Locked: this task has run, and its runs, step pages and outputs belong to this workflow.' : 'The workflow this task runs. You can change it until the task runs.'}>
         <VStack gap={3}>
           {task.origin === 'manual' && !locked && <TextInput label="Task name" value={task.title} onChange={onRename} />}
-          {!locked && (
-            <TextInput label="Covers" description="The data period, such as November 2026." value={task.covers ?? ''} onChange={v => onChange({covers: v || undefined})} />
-          )}
-          <HStack gap={3} wrap="wrap">
-            <Selector label="Owner" options={[...PEOPLE]} value={taskOwner(task)} isDisabled={isDone} onChange={owner => onChange({owner})} width={260} />
-            <DateInput
-              label="Due"
-              description={task.due ? 'Set for this task.' : due ? 'Two business days after it runs.' : undefined}
-              value={due as Parameters<typeof DateInput>[0]["value"]}
-              isDisabled={isDone}
-              onChange={v => onChange({due: v})}
-            />
-          </HStack>
           <Selector
             label="Workflow"
             placeholder="Pick a workflow"
@@ -335,17 +324,8 @@ export function TaskPage({task, workflows, upstream, downstream, runHref, onRena
         )}
       </OverviewSection>
 
-      <OverviewSection title="Linked tasks" description="Upstream: what this task’s data comes from. Downstream: what uses this task’s output. Each shows its own status.">
-        <VStack gap={4}>
-          <VStack gap={1.5}>
-            <Text type="label">Upstream</Text>
-            {links(upstream, workflow ? 'Nothing feeds this task. Its data comes straight from its sources.' : 'Pick a workflow to see what feeds this task.')}
-          </VStack>
-          <VStack gap={1.5}>
-            <Text type="label">Downstream</Text>
-            {links(downstream, 'Nothing uses this task’s output yet.')}
-          </VStack>
-        </VStack>
+      <OverviewSection title="Workflows that use this output" description="Whose workflow runs on this task’s output, and whether it has it yet.">
+        {links(downstream.map(d => ({...d, status: usedByStatus})), workflow ? 'No other workflow uses this task’s output.' : 'Pick a workflow to see who uses this task’s output.')}
       </OverviewSection>
     </OverviewFrame>
   );
