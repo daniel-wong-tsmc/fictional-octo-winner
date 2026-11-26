@@ -2,7 +2,9 @@
 // value shows up the same way everywhere. The app runs this in development and logs each problem as an
 // error, which the browser tests treat as a failure.
 
-import {TASKS, TICKETS} from './data';
+import {TICKETS} from './data';
+import {TASK_LIST, hasRun} from './workTasks';
+import {NOW} from './schedule';
 import {SEED_HANDOFFS} from './handoffs';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, stepPosition} from './workflow';
 import {SHARED_DATA, workflowOwner} from './sharedData';
@@ -144,9 +146,27 @@ export function dataProblems(): string[] {
     }
   }
 
-  // Home's tasks.
-  for (const task of TASKS) {
-    if (!TICKETS[task.ticketId]) problems.push(`Task ${task.id}: ticket ${task.ticketId} doesn't exist.`);
+  // Home's tasks: each runs a workflow that exists, on its own data, linked to tasks of other workflows.
+  const taskIds = new Set<string>();
+  for (const t of TASK_LIST) {
+    if (taskIds.has(t.id)) problems.push(`Task ${t.id} is listed twice.`);
+    taskIds.add(t.id);
+    const w = PREFILLED_WORKFLOWS.find(x => x.id === t.workflowId);
+    if (t.workflowId === null && (hasRun(t) || t.origin !== 'manual')) problems.push(`Task ${t.id}: only a task someone added and hasn't run can be without a workflow.`);
+    if (t.workflowId !== null && !w) problems.push(`Task ${t.id}: workflow ${t.workflowId} doesn't exist.`);
+    if (t.ticketId !== undefined && (!TICKETS[t.ticketId] || TICKETS[t.ticketId].workflow !== w?.name)) problems.push(`Task ${t.id}: step page ${t.ticketId} isn't a step of its workflow.`);
+    if (hasRun(t) && w && !w.runs.some(r => r.period === t.period)) problems.push(`Task ${t.id}: ${w.name} has no run "${t.period}".`);
+    if (t.state === 'scheduled' && w && t.at !== w.nextRunAt && new Date(t.at ?? '') <= NOW) problems.push(`Task ${t.id}: scheduled for a time that has passed.`);
+    if (hasRun(t) && t.at && new Date(t.at) > NOW) problems.push(`Task ${t.id}: ran after today.`);
+    const inputIds = w ? w.steps.flatMap(st => st.inputs.map((_, k) => `${st.id}-in-${k}`)) : [];
+    for (const k of Object.keys(t.imports)) if (!inputIds.includes(k)) problems.push(`Task ${t.id}: imports data for "${k}", which isn't an input of its workflow.`);
+  }
+  for (const t of TASK_LIST) {
+    for (const f of t.feeds) {
+      const to = TASK_LIST.find(x => x.id === f);
+      if (!to) problems.push(`Task ${t.id}: feeds task ${f}, which doesn't exist.`);
+      else if (to.workflowId === t.workflowId) problems.push(`Task ${t.id}: feeds ${f}, a task of its own workflow.`);
+    }
   }
   return problems;
 }

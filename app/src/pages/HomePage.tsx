@@ -2,7 +2,9 @@ import {Layout, LayoutContent, LayoutHeader} from '@astryxdesign/core/Layout';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
-import {Sparkles} from 'lucide-react';
+import {Plus, Sparkles} from 'lucide-react';
+import {Button} from '@astryxdesign/core/Button';
+import {Icon} from '@astryxdesign/core/Icon';
 import {useState} from 'react';
 import {NOW} from '../schedule';
 import {WorkflowBoard, type WorkflowBoardItem} from '@workspace/astryx-workflows/components/WorkflowBoard';
@@ -13,7 +15,7 @@ function greeting(): string {
 }
 
 /** Home: the agent box, then the board of workflow runs in four lanes. */
-export function HomePage({items}: {items: WorkflowBoardItem[]}) {
+export function HomePage({items, onNewTask}: {items: WorkflowBoardItem[]; onNewTask: () => void}) {
   const [ask, setAsk] = useState('');
   // The prototype's today, the same one every schedule and next run counts from.
   const today = NOW.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'});
@@ -29,6 +31,7 @@ export function HomePage({items}: {items: WorkflowBoardItem[]}) {
               <Heading level={5} accessibilityLevel={1}>{greeting()}</Heading>
               <Text type="supporting">{today}</Text>
             </HStack>
+            <Button label="New task" variant="primary" icon={<Icon icon={Plus} />} onClick={onNewTask} />
           </HStack>
         </LayoutHeader>
       }

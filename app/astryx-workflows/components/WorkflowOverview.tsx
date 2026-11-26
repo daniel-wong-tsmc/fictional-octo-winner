@@ -6,7 +6,7 @@ import {CalendarClock, Pencil, Play, Send, Trash2, UserCheck} from 'lucide-react
 import {NOT_SCHEDULED, RUNS_WHEN_STARTED} from './WorkflowBoard';
 import {OverviewFrame, OverviewDetails, OverviewHeading, OverviewRuns, overviewMarkdown, type OverviewRun} from '../parts/OverviewParts';
 import {WORKFLOW_TILE_KINDS, tileText, type WorkflowTileContent} from './WorkflowTile';
-export {OverviewFrame, OverviewHeading, OverviewSection, markdownTable, overviewMarkdown} from '../parts/OverviewParts';
+export {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, markdownTable, overviewMarkdown} from '../parts/OverviewParts';
 
 /** One run. period names the data it covered and identifies the row; started and finished are shown as date and time. */
 export type WorkflowRun = OverviewRun;

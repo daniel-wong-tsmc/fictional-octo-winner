@@ -7,7 +7,7 @@ import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
-import {CalendarClock, CircleAlert, CircleCheck, Clock, Inbox} from 'lucide-react';
+import {CalendarClock, CircleAlert, CircleCheck, Clock, Inbox, Workflow as WorkflowIcon} from 'lucide-react';
 
 /** Where a workflow run stands. The board picks the lane and the wording from this. */
 export type WorkflowBoardState = 'scheduled' | 'unscheduled' | 'draft' | 'dataReady' | 'dataFailed' | 'upstreamFailed' | 'failed' | 'needsApproval' | 'missingData' | 'complete';
@@ -18,7 +18,9 @@ export type WorkflowBoardState = 'scheduled' | 'unscheduled' | 'draft' | 'dataRe
  */
 export type WorkflowBoardItem = {
   id: string;
-  /** Name of the workflow. For shared data, the other person's workflow that made it. */
+  /** For a task: its name, shown as the card's title with its workflow under it. */
+  title?: string;
+  /** Name of the workflow. For shared data, the other person's workflow that made it. Empty for a task with no workflow yet. */
   workflow: string;
   state: WorkflowBoardState;
   /** For shared data: what the other workflow hands you, shown as the card's title. */
@@ -46,8 +48,8 @@ export const NOT_SCHEDULED = 'Not scheduled';
 export const RUNS_WHEN_STARTED = 'Runs when you press Run now';
 
 const STATE: Record<WorkflowBoardState, {dot: 'info' | 'success' | 'warning' | 'error' | 'neutral'; step: string; when: string}> = {
-  scheduled: {dot: STATUSES.on.tone, step: '', when: 'Next run'},
-  unscheduled: {dot: STATUSES.on.tone, step: '', when: NOT_SCHEDULED},
+  scheduled: {dot: STATUSES.neverRun.tone, step: '', when: 'Next run'},
+  unscheduled: {dot: STATUSES.neverRun.tone, step: '', when: NOT_SCHEDULED},
   draft: {dot: STATUSES.draft.tone, step: '', when: NOT_SCHEDULED},
   dataReady: {dot: STATUSES.ready.tone, step: '', when: STATUSES.ready.label},
   dataFailed: {dot: STATUSES.failed.tone, step: '', when: STATUSES.failed.label},
@@ -89,6 +91,7 @@ export function boardLine(item: WorkflowBoardItem): string {
   const s = STATE[item.state];
   if (item.stepNumber && item.stepCount) return `Step ${item.stepNumber} of ${item.stepCount} ${s.step}`;
   if (item.state === 'draft') return 'Draft, not turned on yet';
+  if (item.state === 'unscheduled' && item.title && !item.workflow) return 'Pick a workflow to run it';
   return item.state === 'unscheduled' ? RUNS_WHEN_STARTED : item.state === 'complete' ? 'Ran completely' : s.step;
 }
 
@@ -104,8 +107,14 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
     <VStack gap={1.5}>
       <HStack gap={1.5} vAlign="center">
         <StatusDot variant={STATE[item.state].dot} label={boardLine(item)} />
-        <Text weight="medium">{item.data ?? item.workflow}</Text>
+        <Text weight="medium">{item.title ?? item.data ?? item.workflow}</Text>
       </HStack>
+      {item.title !== undefined && (
+        <HStack gap={1} vAlign="center">
+          <Icon icon={WorkflowIcon} size="xsm" color="secondary" />
+          <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
+        </HStack>
+      )}
       <Text type="supporting">{boardLine(item)}</Text>
       <HStack gap={1} vAlign="center">
         <Icon icon={Clock} size="xsm" color="secondary" />
@@ -114,7 +123,7 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
     </VStack>
   );
   return item.href ? (
-    <ClickableCard label={`${item.data ?? item.workflow}: ${boardLine(item)}`} href={item.href} padding={3} width="100%">
+    <ClickableCard label={`${item.title ?? item.data ?? item.workflow}: ${boardLine(item)}`} href={item.href} padding={3} width="100%">
       {body}
     </ClickableCard>
   ) : (

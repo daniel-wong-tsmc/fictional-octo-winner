@@ -16,7 +16,6 @@ export const STATUS: Record<Status, StatusKey> = {
 };
 
 /** A task on Home points at a ticket. Everything the row says is read from that ticket. */
-export type Task = {id: number; ticketId: number};
 
 export type DataSet = {
   name: string;
@@ -67,7 +66,6 @@ export type Ticket = {
   isDraft?: boolean;
 };
 
-export const TASKS: Task[] = [{id: 3, ticketId: 3}, {id: 1, ticketId: 1}];
 
 const ORDERS_USD: Sheet = {
   kind: 'Output',

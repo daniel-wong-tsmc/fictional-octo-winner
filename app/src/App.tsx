@@ -9,13 +9,15 @@ import {Text} from '@astryxdesign/core/Text';
 import {
   Home as HomeIcon, Plus, UserCircle, Workflow,
 } from 'lucide-react';
-import {TASKS, TICKETS, type Task} from './data';
+import {TICKETS} from './data';
+import {TASK_LIST, TASK_STATUS, upstreamOf, type WorkTask} from './workTasks';
+import {TaskPage, taskWhen, type TaskLink, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
-import {SHARED_DATA, sharedById} from './sharedData';
+import {SHARED_DATA, personName, sharedById, sharedFrom, workflowOwner} from './sharedData';
 import {SharedDataPage} from './pages/SharedDataPage';
 import {longDate, shortDate} from './dates';
-import {RUN_DETAILS, failureKind, firstFailedTile, ranBetween, type TileRunDetail} from './runs';
+import {RUN_DETAILS, failureKind, runHref, firstFailedTile, ranBetween, type TileRunDetail} from './runs';
 import {HomePage} from './pages/HomePage';
 import {HomePanel} from './pages/HomePanel';
 import {TicketPage} from './pages/TicketPage';
@@ -24,9 +26,9 @@ import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
 import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
-import {PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
+import {PEOPLE, PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
-import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
+import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, toColumns, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
 
 function useHashRoute(): string {
   const read = () => window.location.hash.slice(1) || 'home';
@@ -62,7 +64,9 @@ export default function App() {
   // #workflow-new?data=<id> starts a new workflow with data someone shared as its first input.
   const startData = new URLSearchParams(query).get('data') ?? undefined;
   const openChat = CHATS.find(c => route === `chat-${c.id}`) ?? null;
-  const [tasks, setTasks] = useState<Task[]>(TASKS);
+  // Tasks: each one run of a workflow on its own data. Home's board shows these.
+  const [tasks, setTasks] = useState<WorkTask[]>(TASK_LIST);
+  const updateTask = (id: string, change: Partial<WorkTask>) => setTasks(prev => prev.map(t => (t.id === id ? {...t, ...change} : t)));
   // Tickets the person approved here. A ticket's condition is read from the ticket plus this.
   const [approved, setApproved] = useState<number[]>([]);
   const [handoffs] = useState<Handoff[]>(SEED_HANDOFFS);
@@ -103,17 +107,25 @@ export default function App() {
     }
     const id = Math.max(...PREFILLED_WORKFLOWS.map(w => w.id), ...built.map(w => w.id)) + 1;
     const createdOn = longDate(NOW);
-    setBuilt(prev => [...prev, {id, name, columns, saved, ...timing(saved.when), createdOn, createdAt: isoMinute(NOW)}]);
+    const made = timing(saved.when);
+    setBuilt(prev => [...prev, {id, name, columns, saved, ...made, createdOn, createdAt: isoMinute(NOW)}]);
+    // Its schedule makes its first task; without a schedule it gets one to start by hand.
+    setTasks(prev => [...prev, {
+      id: `w${id}-first`, title: made.nextRunAt ? `${name}, ${shortDate(made.nextRunAt)}` : name, workflowId: id,
+      origin: made.nextRunAt ? 'schedule' : 'manual', state: made.nextRunAt ? 'scheduled' : 'notStarted', at: made.nextRunAt || undefined,
+      imports: {}, feeds: [], createdAt: isoMinute(NOW),
+    }]);
     window.location.hash = `workflow-${id}`;
   };
   const deleteBuilt = (w: BuiltWorkflow) => {
     setBuilt(prev => prev.filter(x => x.id !== w.id));
+    setTasks(prev => prev.filter(t => t.workflowId !== w.id));
     window.location.hash = route === 'workflows' ? 'workflows' : 'home';
     toast({body: `${w.name} is deleted.`});
   };
   const deletePrefilled = (p: (typeof prefilled)[number]) => {
     setPrefilled(prev => prev.filter(x => x !== p));
-    setTasks(prev => prev.filter(t => TICKETS[t.ticketId].workflow !== p.workflow.name));
+    setTasks(prev => prev.filter(t => t.workflowId !== p.workflow.id));
     window.location.hash = route === 'workflows' ? 'workflows' : 'home';
     toast({body: `${p.name} is deleted.`});
   };
@@ -143,20 +155,42 @@ export default function App() {
     ),
   );
 
-  // Home's board: every workflow's next and last run, and every task read from its ticket.
+  // Home's board: every task, with each workflow's name, schedule and the shared data it reads.
   const boardWorkflows: BoardWorkflow[] = [
-    ...prefilled.map(p => ({
-      key: `p${p.workflow.id}`,
-      name: p.name,
-      ...scheduleOf(p),
-      href: `#workflow-${p.workflow.id}`,
-      lastFinished: p.workflow.runs.find(r => r.result === 'approved' || r.result === 'rerun')?.finished,
-      isDraft: p.workflow.isDraft,
-      sharedInputs: sharedInputsOf(p.saved),
-      lastStopped: p.workflow.runs[0]?.result === 'stopped' ? p.workflow.runs[0].started : undefined,
-    })),
-    ...built.map(w => ({key: `b${w.id}`, name: w.name, schedule: w.schedule, nextRunAt: w.nextRunAt, href: `#workflow-${w.id}`, sharedInputs: sharedInputsOf(w.saved as SavedBoard)})),
+    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved)})),
+    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard)})),
   ];
+  // What a task page needs of each workflow: its name and its input tiles.
+  const taskWorkflows: TaskWorkflow[] = [
+    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, isDraft: p.workflow.isDraft, schedule: scheduleOf(p).schedule, inputs: toColumns(p.saved.board, p.saved.links, p.saved.sections).flat().filter(st => st.content.kind === 'input')})),
+    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, inputs: w.columns.flat().filter(st => st.content.kind === 'input')})),
+  ];
+  const workflowName = (id: number | null) => taskWorkflows.find(w => w.id === id)?.name ?? 'No workflow yet';
+  /** A task's linked tasks: upstream (tasks and shared data its data comes from), downstream (what uses its output). */
+  const linksOf = (task: WorkTask, inPanel: boolean): {upstream: TaskLink[]; downstream: TaskLink[]} => {
+    const open = (page: string) => (inPanel ? `#home?panel=${page}` : `#${page}`);
+    const asLink = (t: WorkTask): TaskLink => ({key: t.id, title: t.title, kind: 'task', note: `${workflowName(t.workflowId)}. ${taskWhen(t) || STATUSES.neverRun.label}`, status: TASK_STATUS[t.state], href: open(`task-${t.id}`)});
+    const reads = boardWorkflows.find(w => w.id === task.workflowId)?.sharedInputs ?? [];
+    const sharedUp: TaskLink[] = SHARED_DATA.filter(d => reads.includes(d.name)).map(d => ({
+      key: `data-${d.id}`, title: d.name, kind: 'shared', note: sharedFrom(d), status: d.lastRun.result === 'ready' ? 'ready' : 'failed', href: open(`data-${d.id}`),
+    }));
+    // Someone else's workflow that reads a shared value this task's workflow makes.
+    const theirs = [...new Set(handoffs.filter(h => h.workflow === workflowName(task.workflowId)).flatMap(h => h.usedBy))]
+      .filter(name => workflowOwner(name) && workflowOwner(name) !== PEOPLE[0]);
+    const colleagueDown: TaskLink[] = theirs.map(name => {
+      const d = SHARED_DATA.find(x => x.workflow === name);
+      return {key: `their-${name}`, title: name, kind: 'colleague', note: `${personName(workflowOwner(name) ?? '')}’s workflow, its next run uses this task’s output`, status: d ? (d.lastRun.result === 'ready' ? 'ready' : 'failed') : 'neverRun'};
+    });
+    return {
+      upstream: [...upstreamOf(task, tasks).map(asLink), ...sharedUp],
+      downstream: [...task.feeds.flatMap(id => tasks.filter(t => t.id === id)).map(asLink), ...colleagueDown],
+    };
+  };
+  const addTask = () => {
+    const id = `new-${tasks.filter(t => t.id.startsWith('new-')).length + 1}`;
+    setTasks(prev => [...prev, {id, title: 'New task', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: isoMinute(NOW)}]);
+    window.location.hash = `home?panel=task-${id}`;
+  };
   // The Workflows page: every workflow with its status, schedule and when it was created.
   const workflowRows: WorkflowListRow[] = [
     ...prefilled.map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
@@ -173,6 +207,33 @@ export default function App() {
    * this, so the panel always shows exactly the page. Null for any other route.
    */
   const detailPage = (r: string, isInPanel = false): {title: string; page: ReactElement} | null => {
+    const task = tasks.find(t => `task-${t.id}` === r);
+    if (task) {
+      const w = prefilled.find(p => p.workflow.id === task.workflowId)?.workflow;
+      const runIndex = w && task.period ? w.runs.findIndex(x => x.period === task.period) : -1;
+      return {
+        title: 'Task',
+        page: (
+          <TaskPage
+            key={task.id}
+            task={task}
+            workflows={taskWorkflows}
+            {...linksOf(task, isInPanel)}
+            runHref={w && runIndex >= 0 && RUN_DETAILS[w.id]?.[task.period!] ? runHref(w.id, runIndex) : undefined}
+            onRename={title => updateTask(task.id, {title})}
+            onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}})}
+            onImport={(inputId, fileName) => {
+              const imports = {...task.imports};
+              if (fileName) imports[inputId] = fileName;
+              else delete imports[inputId];
+              updateTask(task.id, {imports});
+            }}
+            isInPanel={isInPanel}
+            fullPageHref={`#${r}`}
+          />
+        ),
+      };
+    }
     const tid = Number(r.match(/^ticket-(\d+)$/)?.[1] ?? NaN);
     if (TICKETS[tid]) {
       return {
@@ -302,7 +363,7 @@ export default function App() {
         <ChatPage key={openChat.id} chat={openChat} />
       ) : (
         <>
-          <HomePage items={panelItems} />
+          <HomePage items={panelItems} onNewTask={addTask} />
           <HomePanel route={panel ? panelRoute : null} title={panel?.title ?? ''} page={panel?.page} onClose={() => (window.location.hash = 'home')} />
         </>
       )}

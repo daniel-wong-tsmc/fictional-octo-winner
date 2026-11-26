@@ -1,0 +1,70 @@
+// Tasks: one piece of work that runs one workflow, on its own data. A workflow can have many tasks, such as
+// each month's close, or a one-off rerun of October with a restated orders file. Home's board shows tasks,
+// not workflows. A schedule makes a task for each run; people can also add their own.
+
+import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
+
+/**
+ * Where a task stands. scheduled: waits for its workflow's next run. notStarted: added by someone and not run
+ * yet (it may not have a workflow yet). needsApproval, failed and done: how its run went. upstreamFailed: it
+ * couldn't run because the data it reads from someone else's workflow failed.
+ */
+export type TaskState = 'scheduled' | 'notStarted' | 'needsApproval' | 'failed' | 'upstreamFailed' | 'done';
+
+export type WorkTask = {
+  id: string;
+  title: string;
+  /** The workflow it runs. Null until someone picks one. It can change only before the task has run. */
+  workflowId: number | null;
+  /** schedule: made by its workflow's schedule. manual: added by someone. */
+  origin: 'schedule' | 'manual';
+  state: TaskState;
+  /** When it runs (scheduled), or when its run finished, failed or asked for approval, as an ISO date and time. */
+  at?: string;
+  /** The run of its workflow it is, matching that workflow's runs, for tasks that have run. */
+  period?: string;
+  /** The step page that needs the person, for a task that needs approval or failed at a step. */
+  ticketId?: number;
+  /** Data imported for this task only, by input tile id: the file it uses instead of the input's usual source. */
+  imports: Record<string, string>;
+  /** Tasks of other workflows that use this task's output. */
+  feeds: string[];
+  createdAt: string;
+};
+
+export const TASK_LIST: WorkTask[] = [
+  // Monthly sales close (workflow 1): each month's close, plus a one-off rerun of October on restated orders.
+  {id: 'oct-close', title: 'October close', workflowId: 1, origin: 'schedule', state: 'needsApproval', at: '2026-11-02T08:30', period: 'October 2026', ticketId: 3, imports: {}, feeds: [], createdAt: '2026-10-01T09:12'},
+  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': 'EMEA orders, restated Oct 2026.xlsx'}, feeds: [], createdAt: '2026-11-17T15:20'},
+  {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, feeds: [], createdAt: '2026-11-02T08:30'},
+  {id: 'sep-close', title: 'September close', workflowId: 1, origin: 'schedule', state: 'done', at: '2026-10-01T09:12', period: 'September 2026', imports: {}, feeds: [], createdAt: '2026-09-02T14:40'},
+  // Weekly revenue report (workflow 2): each week's report feeds that month's close its total revenue.
+  {id: 'wk-oct26', title: 'Week of Oct 26', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-02T09:48', period: 'Week of Oct 26', imports: {}, feeds: ['oct-close'], createdAt: '2026-10-28T14:00'},
+  {id: 'wk-nov2', title: 'Week of Nov 2', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-09T10:05', period: 'Week of Nov 2', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-02T09:48'},
+  {id: 'wk-nov9', title: 'Week of Nov 9', workflowId: 2, origin: 'schedule', state: 'failed', at: '2026-11-16T09:12', period: 'Week of Nov 9', ticketId: 1, imports: {}, feeds: ['nov-close'], createdAt: '2026-11-09T10:05'},
+  {id: 'wk-nov16', title: 'Week of Nov 16', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
+  // At-risk account follow-ups (workflow 4): reads Marco Ruiz's At-risk accounts.
+  {id: 'fu-nov2', title: 'Follow-ups, week of Nov 2', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
+  {id: 'fu-nov9', title: 'Follow-ups, week of Nov 9', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
+  {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
+  // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
+  {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
+  // Added without a workflow yet: Priya's new Q4 targets arrived, and someone needs to choose what checks them.
+  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-17T09:45'},
+];
+
+/** A task's state in the shared status words. A task that couldn't run is Failed, like its run. */
+export const TASK_STATUS: Record<TaskState, StatusKey> = {
+  scheduled: 'neverRun',
+  notStarted: 'neverRun',
+  needsApproval: 'needsApproval',
+  failed: 'failed',
+  upstreamFailed: 'failed',
+  done: 'done',
+};
+
+/** Whether the task has run: then its workflow is locked, because its runs, step pages and outputs belong to it. */
+export const hasRun = (t: WorkTask) => t.state === 'needsApproval' || t.state === 'failed' || t.state === 'upstreamFailed' || t.state === 'done';
+
+/** The tasks whose output this task uses: every task that lists it in feeds. */
+export const upstreamOf = (task: WorkTask, all: WorkTask[]) => all.filter(t => t.feeds.includes(task.id));
