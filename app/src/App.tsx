@@ -228,6 +228,7 @@ export default function App() {
               else delete imports[inputId];
               updateTask(task.id, {imports});
             }}
+            onExtraFiles={extraFiles => updateTask(task.id, {extraFiles})}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}
           />
