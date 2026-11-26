@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import {TICKETS} from './data';
 import {TASK_LIST, TASK_STATUS, upstreamOf, type WorkTask} from './workTasks';
-import {TaskPage, taskWhen, type TaskLink, type TaskWorkflow} from './pages/TaskPage';
+import {TaskPage, taskWhen, taskWorkflow, type TaskLink, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
 import {SHARED_DATA, personName, sharedById, sharedFrom, workflowOwner} from './sharedData';
@@ -162,8 +162,8 @@ export default function App() {
   ];
   // What a task page needs of each workflow: its name and its input tiles.
   const taskWorkflows: TaskWorkflow[] = [
-    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, isDraft: p.workflow.isDraft, schedule: scheduleOf(p).schedule, inputs: toColumns(p.saved.board, p.saved.links, p.saved.sections).flat().filter(st => st.content.kind === 'input')})),
-    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, inputs: w.columns.flat().filter(st => st.content.kind === 'input')})),
+    ...prefilled.map(p => taskWorkflow(p.workflow.id, p.name, scheduleOf(p).schedule, toColumns(p.saved.board, p.saved.links, p.saved.sections).flat(), p.workflow.isDraft)),
+    ...built.map(w => taskWorkflow(w.id, w.name, w.schedule, w.columns.flat())),
   ];
   const workflowName = (id: number | null) => taskWorkflows.find(w => w.id === id)?.name ?? 'No workflow yet';
   /** A task's linked tasks: upstream (tasks and shared data its data comes from), downstream (what uses its output). */
@@ -221,7 +221,7 @@ export default function App() {
             {...linksOf(task, isInPanel)}
             runHref={w && runIndex >= 0 && RUN_DETAILS[w.id]?.[task.period!] ? runHref(w.id, runIndex) : undefined}
             onRename={title => updateTask(task.id, {title})}
-            onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}})}
+            onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}, sendToAdded: undefined, sendToRemoved: undefined})}
             onImport={(inputId, fileName) => {
               const imports = {...task.imports};
               if (fileName) imports[inputId] = fileName;
@@ -229,6 +229,7 @@ export default function App() {
               updateTask(task.id, {imports});
             }}
             onExtraFiles={extraFiles => updateTask(task.id, {extraFiles})}
+            onChange={change => updateTask(task.id, change)}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}
           />

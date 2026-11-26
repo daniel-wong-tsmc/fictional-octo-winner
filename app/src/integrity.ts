@@ -159,6 +159,11 @@ export function dataProblems(): string[] {
     if (t.state === 'scheduled' && w && t.at !== w.nextRunAt && new Date(t.at ?? '') <= NOW) problems.push(`Task ${t.id}: scheduled for a time that has passed.`);
     if (hasRun(t) && t.at && new Date(t.at) > NOW) problems.push(`Task ${t.id}: ran after today.`);
     const inputIds = w ? w.steps.flatMap(st => st.inputs.map((_, k) => `${st.id}-in-${k}`)) : [];
+    if (t.owner && !PEOPLE.includes(t.owner)) problems.push(`Task ${t.id}: owner ${t.owner} isn't one of the people.`);
+    if (t.due && !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) problems.push(`Task ${t.id}: due "${t.due}" isn't a date.`);
+    if (!hasRun(t) && t.period) problems.push(`Task ${t.id}: has a run period but hasn't run; use covers.`);
+    for (const p of t.sendToRemoved ?? []) if (w && !w.destinations.includes(p)) problems.push(`Task ${t.id}: stops sending to ${p}, whom its workflow doesn't send to.`);
+    for (const p of t.sendToAdded ?? []) if (w?.destinations.includes(p)) problems.push(`Task ${t.id}: adds ${p}, whom its workflow already sends to.`);
     for (const k of Object.keys(t.imports)) if (!inputIds.includes(k)) problems.push(`Task ${t.id}: imports data for "${k}", which isn't an input of its workflow.`);
   }
   for (const t of TASK_LIST) {

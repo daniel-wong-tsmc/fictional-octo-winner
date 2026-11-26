@@ -95,7 +95,8 @@ const INSTRUCTION_EXAMPLES: [string, string][] = [
  * People a Handoff can send to, offered as you type. Results go only to people, by name or email; anyone not
  * listed is added as typed.
  */
-const SEND_SOURCE = createStaticSource(
+/** Who a Handoff can send to: the people, by name, and the finance inbox. The task page suggests the same. */
+export const SEND_SOURCE = createStaticSource(
   [...PEOPLE.slice(1).map(personName), 'finance@company.com'].map(p => ({id: p, label: p})),
 );
 const UPLOAD_EXAMPLE = {fileName: 'Sales close – Oct 2026.xlsx', sheets: ['Orders', 'Rates']};
