@@ -64,7 +64,6 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'ship-dec', title: 'Shipment plan', workflowId: 7, origin: 'schedule', state: 'scheduled', at: '2026-11-25T10:00', imports: {}, feeds: [], createdAt: '2026-11-18T08:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
   {id: 'na-target-adjustment', title: 'NA Target adjustment', workflowId: null, origin: 'shared', sharedDataId: 'd-na-monitor', state: 'notStarted', imports: {}, due: '2026-11-20', feeds: [], createdAt: '2026-11-18T07:20'},
-  {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},
   // WH H.'s Revenue variance check (workflow 6) reads NA Target Adjustment's output: her week of Nov 9 run waits
   // for yours, which failed. Only she sees these.
   {id: 'wh-revenue-check', title: 'Revenue Check', workflowId: 6, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-09T09:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-03T10:00'},
