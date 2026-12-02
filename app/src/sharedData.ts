@@ -155,7 +155,7 @@ export const sharedById = (id: string) => SHARED_DATA.find(d => d.id === id);
  * you. Undefined for a name that is no known workflow.
  */
 export const workflowOwner = (name: string): string | undefined =>
-  PREFILLED_WORKFLOWS.some(w => w.name === name) ? PEOPLE[0] : SHARED_DATA.find(d => d.workflow === name)?.owner;
+  PREFILLED_WORKFLOWS.find(w => w.name === name)?.owner ?? (PREFILLED_WORKFLOWS.some(w => w.name === name) ? PEOPLE[0] : SHARED_DATA.find(d => d.workflow === name)?.owner);
 
 /** Each shared data's page. */
 export const sharedHref = (d: SharedData) => `#data-${d.id}`;

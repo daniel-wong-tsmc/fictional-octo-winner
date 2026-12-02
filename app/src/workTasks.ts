@@ -3,12 +3,10 @@
 // not workflows. A schedule makes a task for each run; people can also add their own.
 
 import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
-import {NOW, scheduleText} from './schedule';
-import type {TaskWorkflow} from './pages/TaskPage';
+import {NOW} from './schedule';
+import {PEOPLE, PREFILLED_WORKFLOWS, ownerOf} from './workflow';
 import type {InputStep} from './pages/WorkflowBuilder';
 
-/** An uploaded Excel file as task data, in the same shape as an Input tile. */
-const uploaded = (fileName: string, sheets: string[]): InputStep => ({kind: 'input', source: 'upload', fileName, sheets, app: '', resource: ''});
 
 /**
  * Where a task stands. scheduled: waits for its workflow's next run. notStarted: added by someone and not run
@@ -57,28 +55,18 @@ export type WorkTask = {
 };
 
 export const TASK_LIST: WorkTask[] = [
-  // Monthly sales close (workflow 1): each month's close, plus a one-off rerun of October on restated orders.
-  {id: 'oct-close', title: 'October close', workflowId: 1, origin: 'schedule', state: 'needsApproval', at: '2026-11-02T08:30', period: 'October 2026', ticketId: 3, imports: {}, feeds: [], createdAt: '2026-10-01T09:12'},
-  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': uploaded('EMEA orders, restated Oct 2026.xlsx', ['Orders'])}, extraInputs: [uploaded('EMEA restatement detail.xlsx', ['Restated orders'])], due: '2026-11-24', sendToRemoved: ['finance@company.com'], feeds: [], createdAt: '2026-11-17T15:20'},
-  {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, feeds: [], createdAt: '2026-11-02T08:30'},
-  {id: 'sep-close', title: 'September close', workflowId: 1, origin: 'schedule', state: 'done', at: '2026-10-01T09:12', period: 'September 2026', imports: {}, feeds: [], createdAt: '2026-09-02T14:40'},
-  // Weekly revenue report (workflow 2): each week's report feeds that month's close its total revenue.
-  {id: 'wk-oct26', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-02T09:48', period: 'Week of Oct 26', imports: {}, feeds: ['oct-close'], createdAt: '2026-10-28T14:00'},
-  {id: 'wk-nov2', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-09T10:05', period: 'Week of Nov 2', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-02T09:48'},
-  {id: 'wk-nov9', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'failed', at: '2026-11-16T09:12', period: 'Week of Nov 9', ticketId: 1, imports: {}, feeds: ['nov-close'], createdAt: '2026-11-09T10:05'},
-  {id: 'wk-nov16', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
-  // At-risk account follow-ups (workflow 4): reads Marco Ruiz's At-risk accounts.
-  {id: 'fu-nov2', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
-  {id: 'fu-nov9', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
-  {id: 'fu-nov16', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
-  // NA Target Adjustment (workflow 5): its first run waits at Step 3 for YF C.'s approval, not yours.
-  {id: 'na-nov16', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-16T10:00'},
+  // NA Target Adjustment (workflow 5): the week of Nov 9 run failed at Step 1 on a data issue; the week of Nov 16
+  // run waits at Step 3 for YF C.'s approval, not yours; the next one is scheduled.
+  {id: 'na-nov9', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'failed', at: '2026-11-09T08:04', period: 'Week of Nov 9', ticketId: 14, imports: {}, feeds: [], createdAt: '2026-11-02T10:00'},
+  {id: 'na-nov16', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-09T08:04'},
   {id: 'na-nov23', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
-  // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
-  {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
   {id: 'na-target-adjustment', title: 'NA Target adjustment', workflowId: null, origin: 'shared', sharedDataId: 'd-na-monitor', state: 'notStarted', imports: {}, due: '2026-11-20', feeds: [], createdAt: '2026-11-18T07:20'},
   {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},
+  // WH H.'s Revenue variance check (workflow 6) reads NA Target Adjustment's output: her week of Nov 9 run waits
+  // for yours, which failed. Only she sees these.
+  {id: 'wh-revenue-check', title: 'Revenue Check', workflowId: 6, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-09T09:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-03T10:00'},
+  {id: 'wh-revenue-next', title: 'Revenue Check', workflowId: 6, origin: 'schedule', state: 'scheduled', at: '2026-11-23T09:00', imports: {}, feeds: [], createdAt: '2026-11-09T09:00'},
 ];
 
 /** A task's state in the shared status words. A task stuck on someone else's data is Waiting for data, never Failed. */
@@ -124,37 +112,18 @@ export const taskSendTo = (t: WorkTask, workflowSendTo: string[]) => [
 /** Whether a task sends to different people than its workflow. */
 export const sendToChanged = (t: WorkTask) => !!(t.sendToAdded?.length || t.sendToRemoved?.length);
 
-/** Another profile's own workflow, as its task page needs it. Theirs, so never in PREFILLED_WORKFLOWS. */
-export type TheirWorkflow = TaskWorkflow & {owner: string};
-
-/**
- * Tasks of other profiles' own workflows that read an output of yours. Only their owner sees them. Each is an
- * ordinary task (same card, same task page) plus who owns it and which workflow of yours it reads. Its state
- * comes from your run of the same period: until that's done it is upstreamFailed, Waiting for data (it always
- * waits, and runs by itself once your data arrives), and its owner sees only that it's stuck on your side.
- */
-export type TheirTask = WorkTask & {
-  /** Whose task it is: a PEOPLE entry, never you. */
-  owner: string;
-  /** Your workflow whose output it reads, by id. */
-  readsFrom: number;
+/** Whose task it is: its workflow's owner, or you for a task with no workflow (or a workflow built here). */
+export const taskOwner = (t: WorkTask) => {
+  const w = PREFILLED_WORKFLOWS.find(x => x.id === t.workflowId);
+  return w ? ownerOf(w) : PEOPLE[0];
 };
 
-export const THEIR_WORKFLOWS: TheirWorkflow[] = [
-  {
-    id: 101, owner: 'WH H.', name: 'Revenue variance check', schedule: scheduleText({repeat: 'weekly', days: ['Monday'], time: '09:00'}),
-    inputs: [
-      {id: 'v1-in-0', content: {kind: 'input', source: 'Weekly revenue report', via: 'shared', reads: 'Total revenue (USD)', format: 'Single value'}},
-      {id: 'v1-in-1', content: {kind: 'input', source: 'Revenue plan FY26.xlsx', via: 'upload', reads: 'Plan'}},
-    ],
-    sendTo: ['Priya Shah'],
-  },
-];
-
-export const THEIR_TASKS: TheirTask[] = [
-  // WH H.'s Revenue variance check reads your Weekly revenue report, whose week of Nov 9 run failed at Step 1.
-  {id: 'wh-revenue-check', owner: 'WH H.', readsFrom: 2, title: 'Revenue Check', workflowId: 101, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T09:12', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T09:00'},
-];
-
-/** Your task that a task of theirs waits for: your workflow's run of the same period. */
-export const blockingTask = (t: TheirTask, all: WorkTask[]) => all.find(x => x.workflowId === t.readsFrom && x.period === t.period);
+/**
+ * The task a task waits for: when its workflow reads another person's workflow output (an input from that
+ * workflow), that workflow's task for the same run period. Undefined when it reads nobody else's output.
+ */
+export function upstreamTask(t: WorkTask, all: WorkTask[]): WorkTask | undefined {
+  const w = PREFILLED_WORKFLOWS.find(x => x.id === t.workflowId);
+  const from = w?.steps.flatMap(st => st.inputs).filter(i => i.status === 'handoff').map(i => PREFILLED_WORKFLOWS.find(x => x.name === i.source)).find(u => u && ownerOf(u) !== ownerOf(w!));
+  return from && t.period ? all.find(x => x.workflowId === from.id && x.period === t.period) : undefined;
+}

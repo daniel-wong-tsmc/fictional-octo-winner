@@ -14,40 +14,22 @@ export type Chat = {
 export const CHATS: Chat[] = [
   {
     id: 1,
-    title: 'Why is Europe below target?',
-    updatedAt: '2026-11-17T16:40',
+    title: 'Why are the new targets negative?',
+    updatedAt: '2026-11-18T08:10',
     turns: [
-      {sender: 'user', text: 'Why is Europe 9.6% below target in the October summary?'},
-      {sender: 'assistant', text: 'Europe sold 1,121,480 USD against a 1,240,000 target. Most of the gap is in the last week of October: orders dropped after the 24th while the euro was weaker, so each order converted to fewer dollars.'},
-      {sender: 'user', text: 'How much of that is the exchange rate?'},
-      {sender: 'assistant', text: 'About 31,000 USD. At September’s average rate the same orders would have come to 1,152,600 USD, still 7.0% below target.'},
+      {sender: 'user', text: 'Why is Customer A’s new billing target -700 in NA billing targets?'},
+      {sender: 'assistant', text: 'Step 3 takes the expected output on N3 (11,000), subtracts what Customer A requires (12,400) and halves it: (11,000 - 12,400) / 2 = -700. When a customer needs more than the node can make, the result is negative.'},
+      {sender: 'user', text: 'So the instruction needs a floor?'},
+      {sender: 'assistant', text: 'Either a floor at zero, or treat a negative result as “cut the target by this much”. Tell me which and I’ll update Step 3’s instructions.'},
     ],
   },
   {
     id: 2,
-    title: 'Set up a weekly churn list',
-    updatedAt: '2026-11-16T10:05',
+    title: 'Why did the Nov 9 run fail?',
+    updatedAt: '2026-11-09T08:20',
     turns: [
-      {sender: 'user', text: 'Can you set up a workflow that flags customers at risk every Monday?'},
-      {sender: 'assistant', text: 'I drafted Customer churn list. It reads active customers from Salesforce, flags anyone with no order in 60 days, and sends the list to account owners. It is a draft until you try it on last month and turn it on.'},
-    ],
-  },
-  {
-    id: 3,
-    title: 'Explain the USD conversion step',
-    updatedAt: '2026-11-12T14:22',
-    turns: [
-      {sender: 'user', text: 'Which exchange rate does the Convert to USD step use?'},
-      {sender: 'assistant', text: 'The ECB rate on each order’s date. For orders on weekends it uses Friday’s rate, because the ECB does not publish on weekends. In October that applied to 412 orders.'},
-    ],
-  },
-  {
-    id: 4,
-    title: 'September close numbers',
-    updatedAt: '2026-10-01T09:30',
-    turns: [
-      {sender: 'user', text: 'Which regions missed target in September?'},
-      {sender: 'assistant', text: 'Japan and Europe. Japan was 5.3% below and Europe 1.7% below. The US, UK and Canada were above target.'},
+      {sender: 'user', text: 'Why did NA Target Adjustment fail this morning?'},
+      {sender: 'assistant', text: 'The Daily Monitor Tool uploaded for this run has no Forecast (F) column, so Gap Identification couldn’t work out the B-F gap. Upload a file with that column and run Step 1 again.'},
     ],
   },
 ];

@@ -17,6 +17,8 @@ export type BoardWorkflow = {
   sharedInputs: string[];
   /** Who approves its output, from its Output tile. Unset when it needs no approval. */
   approver?: string;
+  /** Who owns the other person's workflow whose output it reads, if any: a stuck task names them. */
+  upstreamOwner?: string;
 };
 
 /**
@@ -50,7 +52,7 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
       if (t.state === 'needsApproval') return {...base, state: 'needsApproval' as const, ...steps, at, waitingFor};
       if (t.state === 'failed') return {...base, state: 'failed' as const, ...steps, at};
       const failedData = shared.find(d => w?.sharedInputs.includes(d.name) && d.lastRun.result === 'failed');
-      return {...base, state: 'upstreamFailed' as const, owner: failedData ? personName(failedData.owner) : undefined, at};
+      return {...base, state: 'upstreamFailed' as const, owner: failedData ? personName(failedData.owner) : w?.upstreamOwner, at};
     });
 }
 

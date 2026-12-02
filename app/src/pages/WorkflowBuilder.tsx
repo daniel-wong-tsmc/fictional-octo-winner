@@ -44,7 +44,7 @@ import {SHARED_DATA, failedMessage, personName, sharedByName, sharedFrom, type S
 import {shortDateTime} from '../tasks';
 import {CalendarClock, ScrollText, Inbox, Eye, Maximize, X, Minus, Play, Plug, ArrowUpRight, Library, Pencil, Plus, Save, Trash2, Upload, Workflow as WorkflowIcon} from 'lucide-react';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, type BuiltStage, type Workflow} from '../workflow';
-import {ORDERS_USD_OCTOBER, TICKETS, type Sheet} from '../data';
+import {ORDERS_USD_OCTOBER, OCTOBER_SUMMARY, TICKETS, type Sheet} from '../data';
 import type {TileRun} from '../tasks';
 import {TILE_RUN_STATUS, type TileRunDetail} from '../runs';
 import {AgentDidList, ShowCode} from './runParts';
@@ -123,7 +123,7 @@ function isReady(s: Step): boolean {
 
 /** "Try on last month" runs on the last full month. Today is in November 2026. */
 const TRIAL_MONTH = 'October 2026';
-const TRIAL_SUMMARY: Sheet = TICKETS[3].sheets['October summary'];
+const TRIAL_SUMMARY: Sheet = OCTOBER_SUMMARY;
 
 type TrialResult = {line: string; sheet?: Sheet; rowsShown?: string};
 

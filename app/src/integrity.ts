@@ -3,7 +3,7 @@
 // error, which the browser tests treat as a failure.
 
 import {TICKETS} from './data';
-import {TASK_LIST, THEIR_TASKS, THEIR_WORKFLOWS, blockingTask, hasRun} from './workTasks';
+import {TASK_LIST, hasRun, upstreamTask} from './workTasks';
 import {NOW} from './schedule';
 import {SEED_HANDOFFS} from './handoffs';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, stepPosition} from './workflow';
@@ -30,10 +30,10 @@ export function dataProblems(): string[] {
       // Code: every step of a workflow that has run shows the AI's code; a draft's steps have none yet.
       const code = s.ticketId !== undefined ? TICKETS[s.ticketId]?.python : s.python;
       if (w.isDraft && s.python) problems.push(`${w.name}, ${s.name}: a draft step has code, but it has never run.`);
-      if (!w.isDraft && !code?.trim()) problems.push(`${w.name}, ${s.name}: has run, but has no code to show.`);
+      if (!w.isDraft && w.runs.length > 0 && !code?.trim()) problems.push(`${w.name}, ${s.name}: has run, but has no code to show.`);
       if (s.ticketId !== undefined && s.python) problems.push(`${w.name}, ${s.name}: code is on both the step and its ticket; keep it on the ticket.`);
       // Every LLM step that has run has a step page for its latest run; a draft's steps have none yet.
-      if (!w.isDraft && s.ticketId === undefined) problems.push(`${w.name}, ${s.name}: has run, but has no step page.`);
+      if (!w.isDraft && w.runs.length > 0 && s.ticketId === undefined) problems.push(`${w.name}, ${s.name}: has run, but has no step page.`);
       if (w.isDraft && s.ticketId !== undefined) problems.push(`${w.name}, ${s.name}: a draft step has a step page, but it has never run.`);
       for (const input of s.inputs) {
         if (input.status === 'handoff') {
@@ -157,7 +157,8 @@ export function dataProblems(): string[] {
     if (t.sharedDataId !== undefined && !SHARED_DATA.some(d => d.id === t.sharedDataId)) problems.push(`Task ${t.id}: shared data ${t.sharedDataId} doesn't exist.`);
     if (t.workflowId !== null && !w) problems.push(`Task ${t.id}: workflow ${t.workflowId} doesn't exist.`);
     if (t.ticketId !== undefined && (!TICKETS[t.ticketId] || TICKETS[t.ticketId].workflow !== w?.name)) problems.push(`Task ${t.id}: step page ${t.ticketId} isn't a step of its workflow.`);
-    if (hasRun(t) && w && !w.runs.some(r => r.period === t.period)) problems.push(`Task ${t.id}: ${w.name} has no run "${t.period}".`);
+    // A task stuck on someone else's data never ran, so its workflow has no run for it.
+    if (hasRun(t) && t.state !== 'upstreamFailed' && w && !w.runs.some(r => r.period === t.period)) problems.push(`Task ${t.id}: ${w.name} has no run "${t.period}".`);
     if (t.state === 'scheduled' && w && t.at !== w.nextRunAt && new Date(t.at ?? '') <= NOW) problems.push(`Task ${t.id}: scheduled for a time that has passed.`);
     if (hasRun(t) && t.at && new Date(t.at) > NOW) problems.push(`Task ${t.id}: ran after today.`);
     const inputIds = w ? w.steps.flatMap(st => st.inputs.map((_, k) => `${st.id}-in-${k}`)) : [];
@@ -167,15 +168,11 @@ export function dataProblems(): string[] {
     for (const p of t.sendToAdded ?? []) if (w?.destinations.includes(p)) problems.push(`Task ${t.id}: adds ${p}, whom its workflow already sends to.`);
     for (const k of Object.keys(t.imports)) if (!inputIds.includes(k)) problems.push(`Task ${t.id}: imports data for "${k}", which isn't an input of its workflow.`);
   }
-  // Other people's tasks that read an output of yours: theirs, and waiting on a run of yours that exists.
-  for (const t of THEIR_TASKS) {
-    if (!PEOPLE.includes(t.owner) || t.owner === PEOPLE[0]) problems.push(`Their task ${t.id}: owner "${t.owner}" isn't someone else.`);
-    if (!PREFILLED_WORKFLOWS.some(w => w.id === t.readsFrom)) problems.push(`Their task ${t.id}: reads workflow ${t.readsFrom}, which doesn't exist.`);
-    else if (!blockingTask(t, TASK_LIST)) problems.push(`Their task ${t.id}: no task of yours for ${t.period}.`);
-    const theirs = THEIR_WORKFLOWS.find(w => w.id === t.workflowId);
-    if (!theirs || theirs.owner !== t.owner) problems.push(`Their task ${t.id}: workflow ${t.workflowId} isn't one of ${t.owner}'s.`);
-    if (theirs && PREFILLED_WORKFLOWS.some(w => w.id === theirs.id || w.name === theirs.name)) problems.push(`Their workflow ${theirs.name} clashes with one of yours.`);
+  // A task stuck on someone else's data: its workflow reads another person's workflow, which has a task for the same run.
+  for (const t of TASK_LIST.filter(x => x.state === 'upstreamFailed')) {
+    if (!upstreamTask(t, TASK_LIST)) problems.push(`Task ${t.id}: waits for someone else's run of ${t.period}, but there is none.`);
   }
+  for (const w of PREFILLED_WORKFLOWS) if (w.owner !== undefined && (!PEOPLE.includes(w.owner) || w.owner === PEOPLE[0])) problems.push(`${w.name}: owner "${w.owner}" isn't one of the people.`);
   for (const t of TASK_LIST) {
     for (const f of t.feeds) {
       const to = TASK_LIST.find(x => x.id === f);

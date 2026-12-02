@@ -139,20 +139,8 @@ export function checksFor(rule: HandoffRule): CheckKind[] {
   }
 }
 
-export const SEED_HANDOFFS: Handoff[] = [
-  {
-    id: 'h-total-usd', name: 'Total revenue (USD)', ticketId: 8, workflow: 'Weekly revenue report',
-    rule: {kind: 'sum', column: 'Amount (USD)'}, value: '1,012,450.00', check: 'positive',
-    usedBy: ['Monthly sales close'],
-  },
-  {
-    id: 'h-europe', name: 'Europe orders', ticketId: 2, workflow: 'Weekly revenue report',
-    rule: {kind: 'rowsWhere', column: 'Region', equals: 'Europe'}, value: '412 rows', check: 'atLeastOneRow',
-    usedBy: ['Pipeline health check'],
-  },
-  {
-    id: 'h-gap', name: 'October gap to target', ticketId: 3, workflow: 'Monthly sales close',
-    rule: {kind: 'sum', column: 'Gap'}, value: '-137,200', check: 'notEmpty',
-    usedBy: ['Quarterly targets update'],
-  },
-];
+/**
+ * Shared values one of your workflows hands another. None right now: NA Target Adjustment hands WH H. its whole
+ * output (her Revenue variance check reads it), not a single value.
+ */
+export const SEED_HANDOFFS: Handoff[] = [];

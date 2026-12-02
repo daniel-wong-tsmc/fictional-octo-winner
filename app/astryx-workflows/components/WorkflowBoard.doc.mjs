@@ -23,11 +23,11 @@ export default {
       label: 'Tasks, including ones made from data shared with you',
       code: `<WorkflowBoard
   items={[
-    {id: 'a', title: 'Week of Nov 16', workflow: 'Weekly revenue report', state: 'scheduled', schedule: 'Every Monday, 8:00', at: 'Nov 23, 08:00', href: '#task-wk-nov16'},
-    {id: 'b', title: 'October close', workflow: 'Monthly sales close', state: 'needsApproval', stepNumber: 3, stepCount: 3, at: 'Nov 2, 08:30', href: '#task-oct-close'},
-    {id: 'c', title: 'Week of Nov 9', workflow: 'Weekly revenue report', state: 'failed', stepNumber: 1, stepCount: 4, at: 'Nov 16, 09:12', href: '#task-wk-nov9'},
+    {id: 'a', title: 'NA targets', workflow: 'NA Target Adjustment', state: 'scheduled', schedule: 'Every Monday, 8:00', at: 'Nov 23, 08:00', href: '#task-na-nov23'},
+    {id: 'b', title: 'NA targets', workflow: 'NA Target Adjustment', state: 'needsApproval', stepNumber: 3, stepCount: 3, waitingFor: 'YF C.', at: 'Nov 18, 07:52', href: '#task-na-nov16'},
+    {id: 'c', title: 'NA targets', workflow: 'NA Target Adjustment', state: 'failed', stepNumber: 1, stepCount: 3, at: 'Nov 9, 08:04', href: '#task-na-nov9'},
     {id: 'd', title: 'NA Target adjustment', workflow: '', owner: 'YH H.', state: 'dataReady', at: 'Nov 18, 07:20', href: '#task-na-target-adjustment'},
-    {id: 'e', title: 'Follow-ups, week of Nov 9', workflow: 'At-risk account follow-ups', owner: 'Marco Ruiz', state: 'upstreamFailed', at: 'Nov 16, 08:00', href: '#task-fu-nov9'},
+    {id: 'e', title: 'Revenue Check', workflow: 'Revenue variance check', owner: 'Daniel', state: 'upstreamFailed', at: 'Nov 9, 09:00', href: '#task-wh-revenue-check'},
   ]}
 />`,
     },

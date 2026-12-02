@@ -10,7 +10,7 @@ import {
   Check, Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
-import {TASK_LIST, THEIR_TASKS, THEIR_WORKFLOWS, blockingTask, type TheirTask, type WorkTask} from './workTasks';
+import {TASK_LIST, taskOwner, upstreamTask, type WorkTask} from './workTasks';
 import {TaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
@@ -27,7 +27,7 @@ import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
 import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
-import {PREFILLED_WORKFLOWS, PROFILES, YOU, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
+import {PREFILLED_WORKFLOWS, PROFILES, YOU, ownerOf, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
 import {loadState, saveState, clearState} from './saved';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
@@ -157,7 +157,7 @@ export default function App() {
     const id = Math.max(...PREFILLED_WORKFLOWS.map(w => w.id), ...built.map(w => w.id)) + 1;
     const createdOn = longDate(NOW);
     const made = timing(saved.when);
-    setBuilt(prev => [...prev, {id, name, columns, saved, ...made, createdOn, createdAt: isoMinute(NOW)}]);
+    setBuilt(prev => [...prev, {id, owner: profile, name, columns, saved, ...made, createdOn, createdAt: isoMinute(NOW)}]);
     // Its schedule makes its first task; without a schedule it gets one to start by hand.
     setTasks(prev => [...prev, {
       id: `w${id}-first`, title: name, workflowId: id,
@@ -189,9 +189,11 @@ export default function App() {
   };
 
   // Saved workflows, as the board's Library lists them: Monthly sales close first, then the ones built here.
+  /** Whether a workflow belongs to the profile in use: each profile sees and edits only its own. */
+  const isMine = (w: {owner?: string}) => samePerson(ownerOf(w), profile);
   const library: LibraryItem[] = [
-    ...prefilled.map(p => ({key: `workflow-${p.workflow.id}`, name: p.name, href: `#workflow-edit-${p.workflow.id}`, saved: p.saved, isCurrent: editId === p.workflow.id})),
-    ...built.map(w => ({key: `workflow-${w.id}`, name: w.name, href: `#workflow-edit-${w.id}`, saved: w.saved as SavedBoard, isCurrent: route === `workflow-edit-${w.id}`})),
+    ...prefilled.filter(p => isMine(p.workflow)).map(p => ({key: `workflow-${p.workflow.id}`, name: p.name, href: `#workflow-edit-${p.workflow.id}`, saved: p.saved, isCurrent: editId === p.workflow.id})),
+    ...built.filter(isMine).map(w => ({key: `workflow-${w.id}`, name: w.name, href: `#workflow-edit-${w.id}`, saved: w.saved as SavedBoard, isCurrent: route === `workflow-edit-${w.id}`})),
   ];
 
   // Each ticket's code as its workflow's saved board has it, so an edit on the board shows on the ticket too.
@@ -214,9 +216,14 @@ export default function App() {
     const out = outputOf(saved);
     return out?.needsOk ? out.approver.trim() || undefined : undefined;
   };
+  /** Who owns the other person's workflow this one reads an output of, for "Missing input from …". */
+  const upstreamOwnerOf = (w: WorkflowData) => {
+    const u = w.steps.flatMap(st => st.inputs).filter(i => i.status === 'handoff').map(i => PREFILLED_WORKFLOWS.find(x => x.name === i.source)).find(x => x && ownerOf(x) !== ownerOf(w));
+    return u ? personName(ownerOf(u)).replace(' (you)', '') : undefined;
+  };
   // Home's board: every task, with each workflow's name, schedule, the shared data it reads and its approver.
   const boardWorkflows: BoardWorkflow[] = [
-    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved), approver: approverOf(p.saved)})),
+    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved), approver: approverOf(p.saved), upstreamOwner: upstreamOwnerOf(p.workflow)})),
     ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard), approver: approverOf(w.saved as SavedBoard)})),
   ];
   /** Every workflow's saved board, by id. */
@@ -225,7 +232,8 @@ export default function App() {
    * An output this profile received: a task of one of your workflows whose step was approved (or that finished)
    * and whose Output sends to this profile. It arrives as data shared with them, from you.
    */
-  const received = PROFILES[0] === profile ? [] : tasks.flatMap(t => {
+  const received = tasks.flatMap(t => {
+    if (samePerson(taskOwner(t), profile)) return [];
     const saved = savedOf(t.workflowId);
     const out = saved && outputOf(saved);
     const ticket = t.ticketId !== undefined ? TICKETS[t.ticketId] : undefined;
@@ -234,7 +242,7 @@ export default function App() {
     const sentAt = approved.includes(t.ticketId!) ? isoMinute(NOW) : t.at ?? isoMinute(NOW);
     const sheet = ticket.sheets[ticket.outputs[0]?.sheet ?? ''];
     const data: SharedData = {
-      id: `recv-${t.id}`, name: out.name, workflow: boardWorkflows.find(w => w.id === t.workflowId)?.name ?? '', owner: YOU, format: out.format,
+      id: `recv-${t.id}`, name: out.name, workflow: boardWorkflows.find(w => w.id === t.workflowId)?.name ?? '', owner: personName(taskOwner(t)).replace(' (you)', ''), format: out.format,
       runs: [{started: ticket.finishedAt ?? sentAt, finished: sentAt, result: 'ready'}], lastRun: {result: 'ready', at: sentAt},
       description: `${ticket.outputs[0]?.name ?? out.name} from ${YOU}’s ${t.title}, sent once it was approved.`,
       updates: boardWorkflows.find(w => w.id === t.workflowId)?.schedule ?? '',
@@ -242,14 +250,13 @@ export default function App() {
     };
     return [data];
   });
-  // Other profiles' own tasks: theirs to change (due date, data for that task), kept for this session.
-  const [theirTasks, setTheirTasks] = useState<TheirTask[]>(THEIR_TASKS);
-  const updateTheirTask = (id: string, change: Partial<WorkTask>) => setTheirTasks(prev => prev.map(t => (t.id === id ? {...t, ...change} : t)));
-  /** Whether a task of someone else's is still waiting for your run of the same period. */
-  const isWaiting = (t: TheirTask) => {
-    const b = blockingTask(t, tasks);
-    return !b || !(b.state === 'done' || (b.ticketId !== undefined && approved.includes(b.ticketId)));
+  /** Whether a task that reads someone else's output still waits for their run of the same period. */
+  const isWaiting = (t: WorkTask) => {
+    const u = upstreamTask(t, tasks);
+    return !u || !(u.state === 'done' || (u.ticketId !== undefined && approved.includes(u.ticketId)));
   };
+  /** A task as it stands now: one stuck on someone else's data runs once their run is done (or approved). */
+  const viewOf = (t: WorkTask): WorkTask => (t.state === 'upstreamFailed' && !isWaiting(t) ? {...t, state: 'done'} : t);
   /** Whether this profile approves the output of the workflow a step page belongs to. */
   const approvesTicket = (ticketId: number) => {
     const w = boardWorkflows.find(x => x.name === TICKETS[ticketId]?.workflow);
@@ -266,25 +273,25 @@ export default function App() {
     window.location.hash = `home?panel=task-${id}`;
   };
   // The Workflows page: every workflow with its status, schedule and when it was created.
-  const workflowRows: WorkflowListRow[] = !isYou ? [] : [
-    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
-    ...built.map(w => ({id: w.id, name: w.name, status: 'on' as const, schedule: w.schedule, nextRunAt: w.nextRunAt, createdAt: w.createdAt})),
+  const workflowRows: WorkflowListRow[] = [
+    ...prefilled.filter(p => isMine(p.workflow)).map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
+    ...built.filter(isMine).map(w => ({id: w.id, name: w.name, status: 'on' as const, schedule: w.schedule, nextRunAt: w.nextRunAt, createdAt: w.createdAt})),
   ];
-  // Another profile owns no workflows: its Home shows only steps that wait for its approval (and, once
-  // approved, are Done), each opening the step page where it approves.
-  const homeItems = isYou
-    ? boardItems(tasks, approved, boardWorkflows, SHARED_DATA)
-    : boardItems(
-        tasks.filter(t => {
-          const w = boardWorkflows.find(x => x.id === t.workflowId);
-          return t.ticketId !== undefined && !!w?.approver && samePerson(w.approver, profile) && (t.state === 'needsApproval' || t.state === 'done');
-        }),
-        approved, boardWorkflows, SHARED_DATA, profile,
-      ).map((item): WorkflowBoardItem => ({...item, workflowOwner: YOU, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}))
-      .concat(theirTasks.filter(t => samePerson(t.owner, profile)).map((t): WorkflowBoardItem => ({
-        id: `their-${t.id}`, title: t.title, workflow: THEIR_WORKFLOWS.find(w => w.id === t.workflowId)?.name ?? '', state: isWaiting(t) ? 'upstreamFailed' : 'complete', owner: YOU, at: t.at ? shortDateTime(t.at) : undefined, href: `#task-${t.id}`,
-      })))
-      .concat(received.map(d => ({id: d.id, title: d.name, workflow: '', state: 'dataReady' as const, owner: YOU, at: shortDateTime(d.lastRun.at), href: `#data-${d.id}`})));
+  // Each profile's Home: its own tasks (on its own workflows), steps of someone else's workflow waiting for its
+  // approval (or approved, in Done), each opening that step page, and outputs of someone else's sent to it.
+  const ownTasks = tasks.filter(t => samePerson(taskOwner(t), profile)).map(viewOf);
+  const approvals = tasks.filter(t => {
+    const w = boardWorkflows.find(x => x.id === t.workflowId);
+    return !samePerson(taskOwner(t), profile) && t.ticketId !== undefined && !!w?.approver && samePerson(w.approver, profile) && (t.state === 'needsApproval' || t.state === 'done');
+  });
+  const homeItems = [
+    ...boardItems(ownTasks, approved, boardWorkflows, SHARED_DATA, profile),
+    ...boardItems(approvals, approved, boardWorkflows, SHARED_DATA, profile).map((item): WorkflowBoardItem => {
+      const t = approvals.find(x => `task-${x.id}` === item.id)!;
+      return {...item, workflowOwner: personName(taskOwner(t)).replace(' (you)', ''), href: `#ticket-${t.ticketId}`};
+    }),
+    ...received.map((d): WorkflowBoardItem => ({id: d.id, title: d.name, workflow: '', state: 'dataReady', owner: YOU, at: shortDateTime(d.lastRun.at), href: `#data-${d.id}`})),
+  ];
   const openCount = attentionCount(homeItems);
   const isHome = route === 'home';
 
@@ -295,32 +302,6 @@ export default function App() {
    * this, so the panel always shows exactly the page. Null for any other route.
    */
   const detailPage = (r: string, isInPanel = false): {title: string; page: ReactElement} | null => {
-    // Another profile's own task: the same task page as yours, with its own workflow; its state follows your run.
-    const theirs = theirTasks.find(t => `task-${t.id}` === r);
-    if (theirs) {
-      return {
-        title: 'Task',
-        page: (
-          <TaskPage
-            key={theirs.id}
-            task={{...theirs, state: isWaiting(theirs) ? 'upstreamFailed' : 'done'}}
-            workflows={THEIR_WORKFLOWS.filter(w => w.owner === theirs.owner)}
-            onRename={title => updateTheirTask(theirs.id, {title})}
-            onSetWorkflow={() => {}}
-            onImport={(inputId, data) => {
-              const imports = {...theirs.imports};
-              if (data) imports[inputId] = data;
-              else delete imports[inputId];
-              updateTheirTask(theirs.id, {imports});
-            }}
-            onExtraInputs={extraInputs => updateTheirTask(theirs.id, {extraInputs})}
-            onChange={change => updateTheirTask(theirs.id, change)}
-            isInPanel={isInPanel}
-            fullPageHref={`#${r}`}
-          />
-        ),
-      };
-    }
     const task = tasks.find(t => `task-${t.id}` === r);
     if (task) {
       const w = prefilled.find(p => p.workflow.id === task.workflowId)?.workflow;
@@ -330,8 +311,8 @@ export default function App() {
         page: (
           <TaskPage
             key={task.id}
-            task={task}
-            workflows={taskWorkflows}
+            task={viewOf(task)}
+            workflows={taskWorkflows.filter(w => samePerson(ownerOf(prefilled.find(p => p.workflow.id === w.id)?.workflow ?? built.find(b => b.id === w.id) ?? {}), taskOwner(task)))}
             runHref={w && runIndex >= 0 && RUN_DETAILS[w.id]?.[task.period!] ? runHref(w.id, runIndex) : undefined}
             onRename={title => updateTask(task.id, {title})}
             onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}, sendToAdded: undefined, sendToRemoved: undefined})}
@@ -343,7 +324,7 @@ export default function App() {
             }}
             onExtraInputs={extraInputs => updateTask(task.id, {extraInputs})}
             onChange={change => updateTask(task.id, change)}
-            waitingOnThis={theirTasks.filter(t => blockingTask(t, tasks)?.id === task.id && isWaiting(t)).map(t => `${personName(t.owner)}’s ${THEIR_WORKFLOWS.find(w => w.id === t.workflowId)?.name ?? 'workflow'}`)}
+            waitingOnThis={tasks.filter(t => t.state === 'upstreamFailed' && upstreamTask(t, tasks)?.id === task.id && isWaiting(t)).map(t => `${personName(taskOwner(t))}’s ${boardWorkflows.find(w => w.id === t.workflowId)?.name ?? 'workflow'}`)}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}
           />
