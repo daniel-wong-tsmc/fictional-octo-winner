@@ -7,7 +7,7 @@ import type {BuiltWorkflow} from './workflow';
 import type {SavedBoard} from './pages/WorkflowBuilder';
 
 /** Bump when the shape of what's saved changes, so an old save is dropped instead of breaking the app. */
-const VERSION = 8;
+const VERSION = 9;
 const KEY = 'workspace-state';
 
 export type SavedState = {

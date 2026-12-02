@@ -60,6 +60,8 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'na-nov9', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'failed', at: '2026-11-09T08:04', period: 'Week of Nov 9', ticketId: 14, imports: {}, feeds: [], createdAt: '2026-11-02T10:00'},
   {id: 'na-nov16', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-09T08:04'},
   {id: 'na-nov23', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
+  // Monthly shipment plan (workflow 7): its first run, on Nov 25, sends December's shipments to the warehouse team.
+  {id: 'ship-dec', title: 'Shipment plan', workflowId: 7, origin: 'schedule', state: 'scheduled', at: '2026-11-25T10:00', imports: {}, feeds: [], createdAt: '2026-11-18T08:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
   {id: 'na-target-adjustment', title: 'NA Target adjustment', workflowId: null, origin: 'shared', sharedDataId: 'd-na-monitor', state: 'notStarted', imports: {}, due: '2026-11-20', feeds: [], createdAt: '2026-11-18T07:20'},
   {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},

@@ -185,7 +185,46 @@ export const REVENUE_VARIANCE_CHECK: Workflow = {
 };
 
 /** Workflows that come with the prototype, in sidebar order. Built workflows are numbered after these. */
-export const PREFILLED_WORKFLOWS: Workflow[] = [NA_TARGET_ADJUSTMENT, REVENUE_VARIANCE_CHECK];
+/**
+ * Each month, on the 25th, sends the warehouse team every shipment due next month, grouped by warehouse and
+ * week, with the weeks that would go over the stock on hand flagged. It hasn't run yet: its first run is Nov 25.
+ */
+export const MONTHLY_SHIPMENT_PLAN: Workflow = {
+  id: 7,
+  name: 'Monthly shipment plan',
+  description: 'Sends the warehouse team every shipment due next month, grouped by warehouse and week, with any week short on stock flagged.',
+  context: 'This workflow plans next month’s shipments for the warehouse team. Use units, not dollars. Keep the order number, customer, part number and ship-to site on every row, and flag any week where a warehouse ships more than it has in stock.',
+  createdAt: '2026-11-18T08:30',
+  ...timing({repeat: 'monthly', day: 25, time: '10:00'}),
+  approver: PEOPLE[0],
+  destinations: ['warehouse@company.com'],
+  outputFormat: 'Excel sheet',
+  steps: [
+    {
+      id: 'm1',
+      name: 'Collect next month’s shipments',
+      does: 'List every open order due to ship next month, with its order number, customer, part number, quantity, ship date and ship-to site.',
+      inputs: [{source: 'Shopify', reads: 'Open orders, next month', status: 'connected'}],
+      output: 'Shipments next month',
+      status: 'waiting',
+      trialResult: 'Every shipment due next month listed',
+    },
+    {
+      id: 'm2',
+      name: 'Plan by warehouse and week',
+      does: 'Group the shipments by warehouse and ship week and total the units. Compare each week with the stock on hand and flag any week a warehouse would run short.',
+      inputs: [{source: 'SharePoint', reads: 'stock_levels.xlsx', status: 'connected'}],
+      output: 'Shipment plan, next month',
+      status: 'waiting',
+      trialResult: 'Shipments grouped by warehouse and week, short weeks flagged',
+    },
+  ],
+  uses: [],
+  shares: [],
+  runs: [],
+};
+
+export const PREFILLED_WORKFLOWS: Workflow[] = [NA_TARGET_ADJUSTMENT, REVENUE_VARIANCE_CHECK, MONTHLY_SHIPMENT_PLAN];
 /** Whose workflow it is: its owner, or you. */
 export const ownerOf = (w: Pick<Workflow, 'owner'>) => w.owner ?? PEOPLE[0];
 
@@ -196,7 +235,7 @@ export const ownerOf = (w: Pick<Workflow, 'owner'>) => w.owner ?? PEOPLE[0];
 export const MCP_APPS: {name: string; isConnected: boolean; reads: string[]}[] = [
   {name: 'Google Drive', isConnected: true, reads: ['FY26 targets.xlsx', 'Finance close pack (folder)']},
   {name: 'SharePoint', isConnected: true, reads: ['Orders this week.xlsx', 'stock_levels.xlsx', 'Close archive (folder)']},
-  {name: 'Shopify', isConnected: true, reads: ['Orders, last month', 'Refunds this week']},
+  {name: 'Shopify', isConnected: true, reads: ['Orders, last month', 'Open orders, next month', 'Refunds this week']},
   {name: 'ECB exchange rates', isConnected: true, reads: ['Daily rates']},
   {name: 'Salesforce', isConnected: true, reads: ['Active customers', 'Open opportunities']},
   {name: 'Zendesk', isConnected: true, reads: ['Support tickets, 90 days']},
