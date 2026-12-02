@@ -17,7 +17,7 @@ import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Databa
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
-import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type TheirTask, type WorkTask} from '../workTasks';
+import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
 import {InputPanel, SEND_SOURCE, blankInput, inputContent, inputReady, type InputStep} from './WorkflowBuilder';
 import {personName, sharedById, sharedFrom, sharedHref} from '../sharedData';
@@ -34,28 +34,6 @@ export function taskWorkflow(id: number, name: string, schedule: string, tiles: 
 /** What a task stuck on someone else's data says: only that, never why. */
 export const ERROR_FROM_PREVIOUS_OWNER = 'Error from previous owner';
 
-/**
- * The page for another profile's own task that reads an output of yours (`THEIR_TASKS`). Its owner sees its
- * workflow and that it's stuck on your side, nothing more: it always waits, and runs by itself once your data
- * arrives.
- */
-export function TheirTaskPage({task, isWaiting, isInPanel, fullPageHref}: {task: TheirTask; isWaiting: boolean; isInPanel?: boolean; fullPageHref?: string}) {
-  const details = [{label: 'Workflow', icon: WorkflowIcon, value: task.workflow}];
-  return (
-    <OverviewFrame crumbs={[{label: task.title}]} isInPanel={isInPanel} aside={<OverviewDetails items={details} />}>
-      <OverviewHeading
-        status={isWaiting ? 'waitingForData' : 'done'}
-        note={`${isWaiting ? 'Waiting since' : 'Ran'} ${shortDateTime(task.at)}`}
-        name={task.title}
-        share={fullPageHref ? {href: fullPageHref, markdown: overviewMarkdown({name: task.title, status: STATUSES[isWaiting ? 'waitingForData' : 'done'].label, summary: task.workflow, details: details.map(d => ({label: d.label, value: d.value}))})} : undefined}
-        summary={isWaiting ? 'It runs by itself once the data arrives.' : `Ran ${task.workflow}.`}
-        actions={<></>}
-      />
-      {isWaiting && <Banner status="warning" title={ERROR_FROM_PREVIOUS_OWNER} collapsible={false} />}
-    </OverviewFrame>
-  );
-}
-
 /** Which icon a task's data shows, by where it comes from: the same three choices as an Input tile. */
 const SOURCE_ICON = {upload: Upload, mcp: Plug, shared: Inbox, workflow: WorkflowIcon} as const;
 /** A task's data in the words its Input tile would use: its Name and Data type. */
@@ -68,7 +46,7 @@ function describe(step: InputStep): {name: string; type: string} {
 export function taskWhen(t: WorkTask): string {
   if (!t.at) return '';
   const at = shortDateTime(t.at);
-  return t.state === 'scheduled' ? `Runs ${at}` : t.state === 'done' ? `Finished ${at}` : t.state === 'needsApproval' ? `Notified ${at}` : `Failed ${at}`;
+  return t.state === 'scheduled' ? `Runs ${at}` : t.state === 'done' ? `Finished ${at}` : t.state === 'needsApproval' ? `Notified ${at}` : t.state === 'upstreamFailed' ? `Waiting since ${at}` : `Failed ${at}`;
 }
 
 /**

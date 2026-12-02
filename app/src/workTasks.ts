@@ -3,7 +3,8 @@
 // not workflows. A schedule makes a task for each run; people can also add their own.
 
 import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
-import {NOW} from './schedule';
+import {NOW, scheduleText} from './schedule';
+import type {TaskWorkflow} from './pages/TaskPage';
 import type {InputStep} from './pages/WorkflowBuilder';
 
 /** An uploaded Excel file as task data, in the same shape as an Input tile. */
@@ -123,30 +124,36 @@ export const taskSendTo = (t: WorkTask, workflowSendTo: string[]) => [
 /** Whether a task sends to different people than its workflow. */
 export const sendToChanged = (t: WorkTask) => !!(t.sendToAdded?.length || t.sendToRemoved?.length);
 
+/** Another profile's own workflow, as its task page needs it. Theirs, so never in PREFILLED_WORKFLOWS. */
+export type TheirWorkflow = TaskWorkflow & {owner: string};
+
 /**
- * Tasks of other profiles' own workflows that read an output of yours. Their workflows aren't yours, so only
- * their owner sees these. A task waits for your run of the same period: until it's done the task is Waiting
- * for data (it always waits, and runs by itself once your data arrives), and its owner sees only that it's
- * stuck on your side, never why.
+ * Tasks of other profiles' own workflows that read an output of yours. Only their owner sees them. Each is an
+ * ordinary task (same card, same task page) plus who owns it and which workflow of yours it reads. Its state
+ * comes from your run of the same period: until that's done it is upstreamFailed, Waiting for data (it always
+ * waits, and runs by itself once your data arrives), and its owner sees only that it's stuck on your side.
  */
-export type TheirTask = {
-  id: string;
+export type TheirTask = WorkTask & {
   /** Whose task it is: a PEOPLE entry, never you. */
   owner: string;
-  title: string;
-  /** Their workflow's name. */
-  workflow: string;
   /** Your workflow whose output it reads, by id. */
   readsFrom: number;
-  /** The run of your workflow it needs. */
-  period: string;
-  /** When it should have run. */
-  at: string;
 };
+
+export const THEIR_WORKFLOWS: TheirWorkflow[] = [
+  {
+    id: 101, owner: 'WH H.', name: 'Revenue variance check', schedule: scheduleText({repeat: 'weekly', days: ['Monday'], time: '09:00'}),
+    inputs: [
+      {id: 'v1-in-0', content: {kind: 'input', source: 'Weekly revenue report', via: 'shared', reads: 'Total revenue (USD)', format: 'Single value'}},
+      {id: 'v1-in-1', content: {kind: 'input', source: 'Revenue plan FY26.xlsx', via: 'upload', reads: 'Plan'}},
+    ],
+    sendTo: ['Priya Shah'],
+  },
+];
 
 export const THEIR_TASKS: TheirTask[] = [
   // WH H.'s Revenue variance check reads your Weekly revenue report, whose week of Nov 9 run failed at Step 1.
-  {id: 'wh-revenue-check', owner: 'WH H.', title: 'Revenue Check', workflow: 'Revenue variance check', readsFrom: 2, period: 'Week of Nov 9', at: '2026-11-16T09:12'},
+  {id: 'wh-revenue-check', owner: 'WH H.', readsFrom: 2, title: 'Revenue Check', workflowId: 101, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T09:12', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T09:00'},
 ];
 
 /** Your task that a task of theirs waits for: your workflow's run of the same period. */

@@ -10,8 +10,8 @@ import {
   Check, Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
-import {TASK_LIST, THEIR_TASKS, blockingTask, type TheirTask, type WorkTask} from './workTasks';
-import {TaskPage, TheirTaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
+import {TASK_LIST, THEIR_TASKS, THEIR_WORKFLOWS, blockingTask, type TheirTask, type WorkTask} from './workTasks';
+import {TaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
 import {SHARED_DATA, sharedById, type SharedData} from './sharedData';
@@ -242,6 +242,9 @@ export default function App() {
     };
     return [data];
   });
+  // Other profiles' own tasks: theirs to change (due date, data for that task), kept for this session.
+  const [theirTasks, setTheirTasks] = useState<TheirTask[]>(THEIR_TASKS);
+  const updateTheirTask = (id: string, change: Partial<WorkTask>) => setTheirTasks(prev => prev.map(t => (t.id === id ? {...t, ...change} : t)));
   /** Whether a task of someone else's is still waiting for your run of the same period. */
   const isWaiting = (t: TheirTask) => {
     const b = blockingTask(t, tasks);
@@ -278,8 +281,8 @@ export default function App() {
         }),
         approved, boardWorkflows, SHARED_DATA, profile,
       ).map((item): WorkflowBoardItem => ({...item, workflowOwner: YOU, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}))
-      .concat(THEIR_TASKS.filter(t => samePerson(t.owner, profile)).map((t): WorkflowBoardItem => ({
-        id: `their-${t.id}`, title: t.title, workflow: t.workflow, state: isWaiting(t) ? 'upstreamFailed' : 'complete', owner: YOU, at: shortDateTime(t.at), href: `#task-${t.id}`,
+      .concat(theirTasks.filter(t => samePerson(t.owner, profile)).map((t): WorkflowBoardItem => ({
+        id: `their-${t.id}`, title: t.title, workflow: THEIR_WORKFLOWS.find(w => w.id === t.workflowId)?.name ?? '', state: isWaiting(t) ? 'upstreamFailed' : 'complete', owner: YOU, at: t.at ? shortDateTime(t.at) : undefined, href: `#task-${t.id}`,
       })))
       .concat(received.map(d => ({id: d.id, title: d.name, workflow: '', state: 'dataReady' as const, owner: YOU, at: shortDateTime(d.lastRun.at), href: `#data-${d.id}`})));
   const openCount = attentionCount(homeItems);
@@ -292,8 +295,32 @@ export default function App() {
    * this, so the panel always shows exactly the page. Null for any other route.
    */
   const detailPage = (r: string, isInPanel = false): {title: string; page: ReactElement} | null => {
-    const theirs = THEIR_TASKS.find(t => `task-${t.id}` === r);
-    if (theirs) return {title: 'Task', page: <TheirTaskPage key={theirs.id} task={theirs} isWaiting={isWaiting(theirs)} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
+    // Another profile's own task: the same task page as yours, with its own workflow; its state follows your run.
+    const theirs = theirTasks.find(t => `task-${t.id}` === r);
+    if (theirs) {
+      return {
+        title: 'Task',
+        page: (
+          <TaskPage
+            key={theirs.id}
+            task={{...theirs, state: isWaiting(theirs) ? 'upstreamFailed' : 'done'}}
+            workflows={THEIR_WORKFLOWS.filter(w => w.owner === theirs.owner)}
+            onRename={title => updateTheirTask(theirs.id, {title})}
+            onSetWorkflow={() => {}}
+            onImport={(inputId, data) => {
+              const imports = {...theirs.imports};
+              if (data) imports[inputId] = data;
+              else delete imports[inputId];
+              updateTheirTask(theirs.id, {imports});
+            }}
+            onExtraInputs={extraInputs => updateTheirTask(theirs.id, {extraInputs})}
+            onChange={change => updateTheirTask(theirs.id, change)}
+            isInPanel={isInPanel}
+            fullPageHref={`#${r}`}
+          />
+        ),
+      };
+    }
     const task = tasks.find(t => `task-${t.id}` === r);
     if (task) {
       const w = prefilled.find(p => p.workflow.id === task.workflowId)?.workflow;
@@ -316,7 +343,7 @@ export default function App() {
             }}
             onExtraInputs={extraInputs => updateTask(task.id, {extraInputs})}
             onChange={change => updateTask(task.id, change)}
-            waitingOnThis={THEIR_TASKS.filter(t => blockingTask(t, tasks)?.id === task.id && isWaiting(t)).map(t => `${personName(t.owner)}’s ${t.workflow}`)}
+            waitingOnThis={theirTasks.filter(t => blockingTask(t, tasks)?.id === task.id && isWaiting(t)).map(t => `${personName(t.owner)}’s ${THEIR_WORKFLOWS.find(w => w.id === t.workflowId)?.name ?? 'workflow'}`)}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}
           />

@@ -3,7 +3,7 @@
 // error, which the browser tests treat as a failure.
 
 import {TICKETS} from './data';
-import {TASK_LIST, THEIR_TASKS, blockingTask, hasRun} from './workTasks';
+import {TASK_LIST, THEIR_TASKS, THEIR_WORKFLOWS, blockingTask, hasRun} from './workTasks';
 import {NOW} from './schedule';
 import {SEED_HANDOFFS} from './handoffs';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, stepPosition} from './workflow';
@@ -172,7 +172,9 @@ export function dataProblems(): string[] {
     if (!PEOPLE.includes(t.owner) || t.owner === PEOPLE[0]) problems.push(`Their task ${t.id}: owner "${t.owner}" isn't someone else.`);
     if (!PREFILLED_WORKFLOWS.some(w => w.id === t.readsFrom)) problems.push(`Their task ${t.id}: reads workflow ${t.readsFrom}, which doesn't exist.`);
     else if (!blockingTask(t, TASK_LIST)) problems.push(`Their task ${t.id}: no task of yours for ${t.period}.`);
-    if (PREFILLED_WORKFLOWS.some(w => w.name === t.workflow)) problems.push(`Their task ${t.id}: "${t.workflow}" is one of your workflows.`);
+    const theirs = THEIR_WORKFLOWS.find(w => w.id === t.workflowId);
+    if (!theirs || theirs.owner !== t.owner) problems.push(`Their task ${t.id}: workflow ${t.workflowId} isn't one of ${t.owner}'s.`);
+    if (theirs && PREFILLED_WORKFLOWS.some(w => w.id === theirs.id || w.name === theirs.name)) problems.push(`Their workflow ${theirs.name} clashes with one of yours.`);
   }
   for (const t of TASK_LIST) {
     for (const f of t.feeds) {
