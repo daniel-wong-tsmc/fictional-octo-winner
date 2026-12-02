@@ -55,8 +55,7 @@ export function LiveWorkflowPage({workflow: w, name, saved, approved, onDelete, 
     <WorkflowOverview
       name={name}
       summary={w.description}
-      schedule={w.schedule}
-      nextRun={w.nextRun}
+      nextRun={w.nextRunAt ? w.nextRun : undefined}
       {...handoffDetails(tiles)}
       tiles={tiles}
       runs={runs}
@@ -79,7 +78,6 @@ export function BuiltWorkflowPage({workflow: w, onDelete, isInPanel, fullPageHre
     <WorkflowOverview
       name={w.name}
       summary={`${plural(count('input'), 'input', 'inputs')}, ${plural(count('step'), 'LLM step', 'LLM steps')}, ${plural(count('output'), 'output', 'outputs')}. Turned on ${w.createdOn}.`}
-      schedule={w.schedule}
       nextRun={w.nextRunAt ? w.nextRun : undefined}
       {...handoffDetails(stages)}
       tiles={stages}

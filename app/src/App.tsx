@@ -25,7 +25,7 @@ import {TicketPage} from './pages/TicketPage';
 import {ChatPage} from './pages/ChatPage';
 import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
-import {NOW, isoMinute, timing} from './schedule';
+import {NOT_SCHEDULED, NOW, isoMinute, nextRunText, scheduleText, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
 import {PREFILLED_WORKFLOWS, PROFILES, YOU, ownerOf, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
@@ -130,9 +130,16 @@ export default function App() {
    * A prefilled workflow's schedule as last saved from its board. A draft keeps its schedule but has no next
    * run until it's turned on.
    */
-  const scheduleOf = (p: (typeof prefilled)[number]) => {
-    const t = timing(p.saved.when ?? p.workflow.when);
-    return p.workflow.isDraft ? {...t, nextRun: p.workflow.nextRun, nextRunAt: p.workflow.nextRunAt} : t;
+  const scheduleOf = (p: {workflow: {id: number}} | {id: number}) => nextRunOfWorkflow('workflow' in p ? p.workflow.id : p.id);
+  /**
+   * A workflow's next run, from its tasks: workflows have no schedule of their own, so this is the earliest
+   * scheduled task that runs it, with that task's schedule in words. Without one it says Not scheduled.
+   */
+  const nextRunOfWorkflow = (id: number) => {
+    const next = tasks.filter(t => t.workflowId === id && t.state === 'scheduled' && t.at).sort((a, b) => a.at!.localeCompare(b.at!))[0];
+    return next
+      ? {schedule: next.repeat ? scheduleText(next.repeat) : 'Runs once', nextRun: nextRunText(new Date(next.at!)), nextRunAt: next.at!}
+      : {schedule: NOT_SCHEDULED, nextRun: NOT_SCHEDULED, nextRunAt: ''};
   };
   const editingPrefilled = prefilled.find(p => p.workflow.id === editId) ?? null;
   const editingBuilt = built.find(w => w.id === editId) ?? null;
@@ -159,11 +166,8 @@ export default function App() {
     const made = timing(saved.when);
     setBuilt(prev => [...prev, {id, owner: profile, name, columns, saved, ...made, createdOn, createdAt: isoMinute(NOW)}]);
     // Its schedule makes its first task; without a schedule it gets one to start by hand.
-    setTasks(prev => [...prev, {
-      id: `w${id}-first`, title: name, workflowId: id,
-      origin: made.nextRunAt ? 'schedule' : 'manual', state: made.nextRunAt ? 'scheduled' : 'notStarted', at: made.nextRunAt || undefined,
-      imports: {}, feeds: [], createdAt: isoMinute(NOW),
-    }]);
+    // Its first task, not scheduled yet: set when it runs, and how it repeats, on that task.
+    setTasks(prev => [...prev, {id: `w${id}-first`, title: name, workflowId: id, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: isoMinute(NOW)}]);
     window.location.hash = `workflow-${id}`;
   };
   const deleteBuilt = (w: BuiltWorkflow) => {
@@ -224,7 +228,7 @@ export default function App() {
   // Home's board: every task, with each workflow's name, schedule, the shared data it reads and its approver.
   const boardWorkflows: BoardWorkflow[] = [
     ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved), approver: approverOf(p.saved), upstreamOwner: upstreamOwnerOf(p.workflow)})),
-    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard), approver: approverOf(w.saved as SavedBoard)})),
+    ...built.map(w => ({id: w.id, name: w.name, schedule: scheduleOf(w).schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard), approver: approverOf(w.saved as SavedBoard)})),
   ];
   /** Every workflow's saved board, by id. */
   const savedOf = (id: number | null) => prefilled.find(p => p.workflow.id === id)?.saved ?? (built.find(w => w.id === id)?.saved as SavedBoard | undefined);
@@ -265,7 +269,7 @@ export default function App() {
   // What a task page needs of each workflow: its name and its input tiles.
   const taskWorkflows: TaskWorkflow[] = [
     ...prefilled.map(p => taskWorkflow(p.workflow.id, p.name, scheduleOf(p).schedule, toColumns(p.saved.board, p.saved.links, p.saved.sections).flat(), p.workflow.isDraft)),
-    ...built.map(w => taskWorkflow(w.id, w.name, w.schedule, w.columns.flat())),
+    ...built.map(w => taskWorkflow(w.id, w.name, scheduleOf(w).schedule, w.columns.flat())),
   ];
   const addTask = () => {
     const id = `new-${tasks.filter(t => t.id.startsWith('new-')).length + 1}`;
@@ -275,7 +279,7 @@ export default function App() {
   // The Workflows page: every workflow with its status, schedule and when it was created.
   const workflowRows: WorkflowListRow[] = [
     ...prefilled.filter(p => isMine(p.workflow)).map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
-    ...built.filter(isMine).map(w => ({id: w.id, name: w.name, status: 'on' as const, schedule: w.schedule, nextRunAt: w.nextRunAt, createdAt: w.createdAt})),
+    ...built.filter(isMine).map(w => ({id: w.id, name: w.name, status: 'on' as const, ...scheduleOf(w), createdAt: w.createdAt})),
   ];
   // Each profile's Home: its own tasks (on its own workflows), steps of someone else's workflow waiting for its
   // approval (or approved, in Done), each opening that step page, and outputs of someone else's sent to it.
@@ -359,7 +363,7 @@ export default function App() {
       };
     }
     const b = built.find(x => x.id === wid);
-    if (b) return {title: 'Workflow', page: <BuiltWorkflowPage key={wid} workflow={b} onDelete={() => deleteBuilt(b)} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
+    if (b) return {title: 'Workflow', page: <BuiltWorkflowPage key={wid} workflow={{...b, ...scheduleOf(b)}} onDelete={() => deleteBuilt(b)} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
     const dataId = r.match(/^data-(.+)$/)?.[1] ?? '';
     const d = sharedById(dataId) ?? received.find(x => x.id === dataId);
     if (d) return {title: 'Shared data', page: <SharedDataPage key={d.id} data={d} isInPanel={isInPanel} fullPageHref={`#${r}`} />};

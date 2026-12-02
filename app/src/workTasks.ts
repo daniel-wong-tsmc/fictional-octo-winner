@@ -3,7 +3,7 @@
 // not workflows. A schedule makes a task for each run; people can also add their own.
 
 import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
-import {NOW} from './schedule';
+import {NOW, type Schedule} from './schedule';
 import {PEOPLE, PREFILLED_WORKFLOWS, ownerOf} from './workflow';
 import type {InputStep} from './pages/WorkflowBuilder';
 
@@ -28,6 +28,12 @@ export type WorkTask = {
   /** For a task made from shared data: which shared data (SHARED_DATA id) it is about. Its first input. */
   sharedDataId?: string;
   state: TaskState;
+  /**
+   * How it repeats: when it runs, the next task is made for the next time this says. Set on the task (its
+   * Details' Schedule), never on the workflow, so two tasks can run one workflow on different schedules.
+   * Unset: it runs once, when someone presses Run now.
+   */
+  repeat?: Schedule;
   /** When it runs (scheduled), or when its run finished, failed or asked for approval, as an ISO date and time. */
   at?: string;
   /** The run of its workflow it is, matching that workflow's runs, for tasks that have run. */
@@ -57,17 +63,17 @@ export type WorkTask = {
 export const TASK_LIST: WorkTask[] = [
   // NA Target Adjustment (workflow 5): the week of Nov 9 run failed at Step 1 on a data issue; the week of Nov 16
   // run waits at Step 3 for YF C.'s approval, not yours; the next one is scheduled.
-  {id: 'na-nov9', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'failed', at: '2026-11-09T08:04', period: 'Week of Nov 9', ticketId: 14, imports: {}, feeds: [], createdAt: '2026-11-02T10:00'},
-  {id: 'na-nov16', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-09T08:04'},
-  {id: 'na-nov23', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
+  {id: 'na-nov9', title: 'NA targets', workflowId: 5, repeat: {repeat: 'weekly', days: ['Monday'], time: '08:00'}, origin: 'schedule', state: 'failed', at: '2026-11-09T08:04', period: 'Week of Nov 9', ticketId: 14, imports: {}, feeds: [], createdAt: '2026-11-02T10:00'},
+  {id: 'na-nov16', title: 'NA targets', workflowId: 5, repeat: {repeat: 'weekly', days: ['Monday'], time: '08:00'}, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-09T08:04'},
+  {id: 'na-nov23', title: 'NA targets', workflowId: 5, repeat: {repeat: 'weekly', days: ['Monday'], time: '08:00'}, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
   // Monthly shipment plan (workflow 7): its first run, on Nov 25, sends December's shipments to the warehouse team.
-  {id: 'ship-dec', title: 'Shipment plan', workflowId: 7, origin: 'schedule', state: 'scheduled', at: '2026-11-25T10:00', imports: {}, feeds: [], createdAt: '2026-11-18T08:30'},
+  {id: 'ship-dec', title: 'Shipment plan', workflowId: 7, repeat: {repeat: 'monthly', day: 25, time: '10:00'}, origin: 'schedule', state: 'scheduled', at: '2026-11-25T10:00', imports: {}, feeds: [], createdAt: '2026-11-18T08:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
   {id: 'na-target-adjustment', title: 'NA Target adjustment', workflowId: null, origin: 'shared', sharedDataId: 'd-na-monitor', state: 'notStarted', imports: {}, due: '2026-11-20', feeds: [], createdAt: '2026-11-18T07:20'},
   // WH H.'s Revenue variance check (workflow 6) reads NA Target Adjustment's output: her week of Nov 9 run waits
   // for yours, which failed. Only she sees these.
-  {id: 'wh-revenue-check', title: 'Revenue Check', workflowId: 6, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-09T09:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-03T10:00'},
-  {id: 'wh-revenue-next', title: 'Revenue Check', workflowId: 6, origin: 'schedule', state: 'scheduled', at: '2026-11-23T09:00', imports: {}, feeds: [], createdAt: '2026-11-09T09:00'},
+  {id: 'wh-revenue-check', title: 'Revenue Check', workflowId: 6, repeat: {repeat: 'weekly', days: ['Monday'], time: '09:00'}, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-09T09:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-03T10:00'},
+  {id: 'wh-revenue-next', title: 'Revenue Check', workflowId: 6, repeat: {repeat: 'weekly', days: ['Monday'], time: '09:00'}, origin: 'schedule', state: 'scheduled', at: '2026-11-23T09:00', imports: {}, feeds: [], createdAt: '2026-11-09T09:00'},
 ];
 
 /** A task's state in the shared status words. A task stuck on someone else's data is Waiting for data, never Failed. */

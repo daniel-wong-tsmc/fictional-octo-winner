@@ -2,7 +2,7 @@ import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Icon} from '@astryxdesign/core/Icon';
-import {CalendarClock, Pencil, Play, Send, Trash2, UserCheck} from 'lucide-react';
+import {Pencil, Play, Send, Trash2, UserCheck} from 'lucide-react';
 import {NOT_SCHEDULED, RUNS_WHEN_STARTED} from './WorkflowBoard';
 import {OverviewFrame, OverviewDetails, OverviewHeading, OverviewRuns, overviewMarkdown, type OverviewRun} from '../parts/OverviewParts';
 import {WORKFLOW_TILE_KINDS, tileText, type WorkflowTileContent} from './WorkflowTile';
@@ -15,8 +15,9 @@ export type WorkflowOverviewProps = {
   name: string;
   /** One sentence on what the workflow does. */
   summary: string;
-  schedule: string;
-  /** Leave it out for a workflow without a schedule: the page says Not scheduled. */
+  /** Unused: a workflow has no schedule of its own; each task sets when it runs. Kept so older callers still compile. */
+  schedule?: string;
+  /** The next run of the earliest scheduled task that runs it. Leave it out when none is scheduled: the page says Not scheduled. */
   nextRun?: string;
   approvers: string[];
   sendTo: string[];
@@ -38,12 +39,13 @@ export type WorkflowOverviewProps = {
 };
 
 /**
- * The page for one workflow: what it is, when it runs, who approves, where it sends, and its recent runs.
+ * The page for one workflow: what it is, its next run (from the tasks that run it), who approves, where it sends,
+ * and its recent runs. A workflow has no schedule: each task sets when it runs.
  * Every workflow page uses it, so they all look the same. It is built from the same parts as
  * SharedDataOverview (parts/OverviewParts.tsx). Its tiles live on the board, which Edit workflow opens.
  */
 export function WorkflowOverview({
-  name, summary, schedule, nextRun, approvers, sendTo, runs, editHref, onRunNow, onDelete,
+  name, summary, nextRun, approvers, sendTo, runs, editHref, onRunNow, onDelete,
   homeHref = '#home',
   isDraft = false,
   isInPanel = false,
@@ -53,7 +55,6 @@ export function WorkflowOverview({
   const [isDeleting, setIsDeleting] = useState(false);
   const note = isDraft ? 'Not turned on yet' : nextRun ? `Next run: ${nextRun}` : NOT_SCHEDULED;
   const details = [
-    {label: 'Starts', icon: CalendarClock, value: schedule},
     {label: 'Needs approval from', icon: UserCheck, value: approvers.length ? approvers.join(', ') : 'Nobody'},
     {label: 'Sends to', icon: Send, value: sendTo.length ? sendTo.join(', ') : 'Nobody yet'},
   ];

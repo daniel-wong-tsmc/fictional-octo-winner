@@ -5,7 +5,7 @@ export type {TicketCondition};
 import type {WorkTask} from './workTasks';
 import {PEOPLE, samePerson, stepPosition} from './workflow';
 import {shortDateTime} from './dates';
-import {NOT_SCHEDULED} from './schedule';
+import {scheduleText} from './schedule';
 import {personName, type SharedData} from './sharedData';
 
 export {shortDateTime};
@@ -44,8 +44,8 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
         const source = {owner: personName(fromData.owner), at: shortDateTime(fromData.lastRun.at)};
         return {...base, ...source, state: fromData.lastRun.result === 'ready' ? 'dataReady' as const : 'dataFailed' as const};
       }
-      if (t.state === 'scheduled') return {...base, state: 'scheduled' as const, schedule: w?.schedule, at};
-      if (t.state === 'notStarted') return w?.isDraft ? {...base, state: 'draft' as const, schedule: w.schedule === NOT_SCHEDULED ? undefined : w.schedule} : {...base, state: 'unscheduled' as const};
+      if (t.state === 'scheduled') return {...base, state: 'scheduled' as const, schedule: t.repeat ? scheduleText(t.repeat) : 'Runs once', at};
+      if (t.state === 'notStarted') return w?.isDraft ? {...base, state: 'draft' as const, schedule: t.repeat ? scheduleText(t.repeat) : undefined} : {...base, state: 'unscheduled' as const};
       if (t.state === 'done' || (t.ticketId !== undefined && approved.includes(t.ticketId))) return {...base, state: 'complete' as const, at};
       // Waiting on someone else's approval: it stays in Needs attention, saying who it waits for.
       const waitingFor = w?.approver && !samePerson(w.approver, viewer) ? personName(w.approver) : undefined;

@@ -34,7 +34,7 @@ import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
 import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {ToggleButton} from '@astryxdesign/core/ToggleButton';
 import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
-import {DEFAULT_SCHEDULE, NOT_SCHEDULED, RUNS_WHEN_STARTED, WEEKDAYS, monthDayLabel, nextRunOf, nextRunText, scheduleText, type MonthDay, type Schedule} from '../schedule';
+import {WEEKDAYS, monthDayLabel, nextRunOf, nextRunText, scheduleText, type MonthDay, type Schedule} from '../schedule';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {Icon} from '@astryxdesign/core/Icon';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
@@ -42,7 +42,7 @@ import {ResizeHandle, useResizable} from '@astryxdesign/core/Resizable';
 import {useToast} from '@astryxdesign/core/Toast';
 import {SHARED_DATA, failedMessage, personName, sharedByName, sharedFrom, type SharedData} from '../sharedData';
 import {shortDateTime} from '../tasks';
-import {CalendarClock, ScrollText, Inbox, Eye, Maximize, X, Minus, Play, Plug, ArrowUpRight, Library, Pencil, Plus, Save, Trash2, Upload, Workflow as WorkflowIcon} from 'lucide-react';
+import {ScrollText, Inbox, Eye, Maximize, X, Minus, Play, Plug, ArrowUpRight, Library, Pencil, Plus, Save, Trash2, Upload, Workflow as WorkflowIcon} from 'lucide-react';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, type BuiltStage, type Workflow} from '../workflow';
 import {ORDERS_USD_OCTOBER, OCTOBER_SUMMARY, TICKETS, type Sheet} from '../data';
 import type {TileRun} from '../tasks';
@@ -1084,11 +1084,11 @@ const REPEATS = [
 const MONTH_DAYS: MonthDay[] = ['firstBusinessDay', ...Array.from({length: 28}, (_, i) => i + 1), 'lastDay'];
 
 /**
- * When a workflow runs: how often, on which days of the week or which date of the month, and at what time.
- * The line under it says the schedule in words and when the next run is. The Schedule button and the prompt
- * on Save both use it.
+ * When a task runs and repeats: how often, on which days of the week or which date of the month, and at
+ * what time. The line under it says the schedule in words and when the next run is. A task's Schedule, in its
+ * Details, uses it.
  */
-function ScheduleFields({value, onChange}: {value: Schedule; onChange: (s: Schedule) => void}) {
+export function ScheduleFields({value, onChange}: {value: Schedule; onChange: (s: Schedule) => void}) {
   const {time} = value;
   const setRepeat = (repeat: string) =>
     onChange(
@@ -1142,88 +1142,7 @@ function ScheduleFields({value, onChange}: {value: Schedule; onChange: (s: Sched
 }
 
 /** A schedule that can be saved: a weekly one needs at least one day. */
-const isScheduleComplete = (s: Schedule) => !(s.repeat === 'weekly' && !s.days.length);
-
-/**
- * The Schedule button in the board's header, beside the workflow context: when the workflow runs. On a past
- * run it only shows the schedule.
- */
-function ScheduleButton({when, onChange}: {when?: Schedule; onChange?: (s: Schedule) => void}) {
-  const [isOpen, setIsOpen] = useState(false);
-  // Changes stay in the box until Save; closing it without saving drops them.
-  const [draft, setDraft] = useState<Schedule>(when ?? DEFAULT_SCHEDULE);
-  const open = (next: boolean) => {
-    if (next) setDraft(when ?? DEFAULT_SCHEDULE);
-    setIsOpen(next);
-  };
-  return (
-    <Popover
-      isOpen={isOpen}
-      onOpenChange={open}
-      placement="below"
-      width={420}
-      label="Schedule"
-      content={
-        onChange ? (
-          <VStack gap={3}>
-            <Text type="label">When should it run?</Text>
-            <ScheduleFields value={draft} onChange={setDraft} />
-            <HStack gap={2} hAlign="end">
-              <Button label="Cancel" variant="ghost" size="sm" onClick={() => open(false)} />
-              <Button
-                label="Save"
-                variant="primary"
-                size="sm"
-                isDisabled={!isScheduleComplete(draft)}
-                onClick={() => {
-                  onChange(draft);
-                  open(false);
-                }}
-              />
-            </HStack>
-          </VStack>
-        ) : (
-          <VStack gap={1.5}>
-            <Text type="label">Schedule</Text>
-            <Text type="supporting">{when ? scheduleText(when) : NOT_SCHEDULED}</Text>
-          </VStack>
-        )
-      }>
-      <Button
-        label="Schedule"
-        tooltip={when ? `Schedule (optional): ${scheduleText(when)}` : 'Schedule (optional): not set yet'}
-        isIconOnly
-        icon={<Icon icon={CalendarClock} />}
-      />
-    </Popover>
-  );
-}
-
-/**
- * Asks when a new workflow should run, the first time it is saved. A schedule is optional: Skip for now saves
- * it without one, and it runs only when someone starts it until it has one.
- */
-function ScheduleDialog({name, initial, onSave, onClose}: {name: string; initial: Schedule; onSave: (s?: Schedule) => void; onClose: () => void}) {
-  const [value, setValue] = useState(initial);
-  return (
-    <Dialog isOpen onOpenChange={open => !open && onClose()} width={480} purpose="form">
-      <Layout
-        height="auto"
-        header={<DialogHeader title="When should it run?" subtitle={`Optional. Pick a schedule for ${name}, or skip it and set one later from the Schedule button.`} onOpenChange={open => !open && onClose()} />}
-        content={<LayoutContent padding={4}><ScheduleFields value={value} onChange={setValue} /></LayoutContent>}
-        footer={
-          <LayoutFooter padding={4}>
-            <HStack gap={2} hAlign="end">
-              <Button label="Cancel" variant="ghost" onClick={onClose} />
-              <Button label="Skip for now" onClick={() => onSave(undefined)} />
-              <Button label="Save" variant="primary" isDisabled={!isScheduleComplete(value)} onClick={() => onSave(value)} />
-            </HStack>
-          </LayoutFooter>
-        }
-      />
-    </Dialog>
-  );
-}
+export const isScheduleComplete = (s: Schedule) => !(s.repeat === 'weekly' && !s.days.length);
 
 /**
  * The bar at the bottom of the board. Nodes on the left add tiles; Library, set apart by a divider, lists
@@ -1482,10 +1401,8 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
   const [name, setName] = useState(editing?.name ?? 'Untitled workflow');
   // The workflow context, set from the header's context button. Every LLM step follows it.
   const [context, setContext] = useState(editing?.saved?.context ?? '');
-  // When it runs, set from the header's Schedule button. A new workflow has none until it's picked.
-  const [when, setWhen] = useState<Schedule | undefined>(editing?.saved?.when);
-  // Set while Save asks a new workflow when it should run.
-  const [isAskingSchedule, setIsAskingSchedule] = useState(false);
+  // An older saved board may carry a schedule; it's kept as is. Schedules are set on tasks, not here.
+  const when = editing?.saved?.when;
   const [board, setBoard] = useState<BoardNode[]>(() => editing?.saved?.board ?? startingBoard(startData));
   const [sections, setSections] = useState<Section[]>(() => editing?.saved?.sections ?? []);
   // A Handoff's right dot comes and goes with other workflows on the board. React Flow only learns a tile's
@@ -1542,11 +1459,10 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [checked, setChecked] = useState<string[]>([]);
   const finalName = name.trim() || 'Untitled workflow';
-  const saveNew = (s?: Schedule) => {
-    setWhen(s);
-    setIsAskingSchedule(false);
-    onTurnOn(finalName, toColumns(board, links, sections), {board, links, sections, context, when: s});
-    toast({body: `${finalName} is saved to your library. ${s ? `Schedule: ${scheduleText(s)}.` : `${NOT_SCHEDULED}. ${RUNS_WHEN_STARTED}.`}`});
+  // A workflow has no schedule: each task that runs it sets its own (Schedule in the task's Details).
+  const saveNew = () => {
+    onTurnOn(finalName, toColumns(board, links, sections), {board, links, sections, context});
+    toast({body: `${finalName} is saved to your library. Set when it runs on its task.`});
   };
   useEffect(() => {
     if (trial !== 'done') setChecked([]);
@@ -1903,7 +1819,6 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
   );
   const actions = viewRun ? (
     <HStack gap={2} wrap="wrap">
-      <ScheduleButton when={when} />
       <ContextButton context={context} />
       <Button label="Edit workflow" tooltip="Edit workflow" isIconOnly icon={<Icon icon={Pencil} />} href={viewRun.editHref} />
     </HStack>
@@ -1914,7 +1829,6 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
         variant="ghost"
         onClick={() => leaveTo(editing?.href ?? '#home')}
       />
-      <ScheduleButton when={when} onChange={setWhen} />
       <ContextButton context={context} onChange={setContext} />
       <Button
         label={trial === 'done' ? 'Try again' : 'Try on last month'}
@@ -1951,7 +1865,7 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
           isDisabled={!allReady}
           tooltip={allReady ? 'Save: adds it to your library' : 'Save: finish the tiles first'}
           // A new workflow is saved once it knows when to run: without a schedule, Save asks first.
-          onClick={() => (when && isScheduleComplete(when) ? saveNew(when) : setIsAskingSchedule(true))}
+          onClick={() => saveNew()}
         />
       )}
     </HStack>
@@ -2016,9 +1930,6 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
           )
         }
       />
-      {isAskingSchedule && (
-        <ScheduleDialog name={finalName} initial={when ?? DEFAULT_SCHEDULE} onSave={saveNew} onClose={() => setIsAskingSchedule(false)} />
-      )}
       <AlertDialog
         isOpen={leavingTo !== null}
         onOpenChange={open => !open && setLeavingTo(null)}

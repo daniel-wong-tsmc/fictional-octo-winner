@@ -11,16 +11,18 @@ import {List, ListItem} from '@astryxdesign/core/List';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Banner} from '@astryxdesign/core/Banner';
+import {Popover} from '@astryxdesign/core/Popover';
+import {DEFAULT_SCHEDULE, NOT_SCHEDULED, RUNS_WHEN_STARTED, isoMinute, nextRunOf, scheduleText, type Schedule} from '../schedule';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Play, Plug, RotateCcw, Send, Upload, Workflow as WorkflowIcon, X} from 'lucide-react';
+import {ArrowLeftRight, ArrowUpRight, CalendarCheck, CalendarClock, Inbox, ChevronRight, Database, FilePlus, History, Play, Plug, RotateCcw, Send, Upload, Workflow as WorkflowIcon, X} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
 import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
-import {InputPanel, SEND_SOURCE, blankInput, inputContent, inputReady, type InputStep} from './WorkflowBuilder';
+import {InputPanel, SEND_SOURCE, ScheduleFields, blankInput, isScheduleComplete, inputContent, inputReady, type InputStep} from './WorkflowBuilder';
 import {personName, sharedById, sharedFrom, sharedHref} from '../sharedData';
 
 /** A workflow a task can run, with its input tiles, as the task page needs it. */
@@ -110,8 +112,60 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
   const removed = task.sendToRemoved ?? [];
   const added = (task.sendToAdded ?? []).filter(p => !usual.includes(p));
   const dueText = due ? `${shortDate(due)}${overdue ? ', overdue' : ''}` : 'Not set';
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [scheduleDraft, setScheduleDraft] = useState<Schedule>(task.repeat ?? DEFAULT_SCHEDULE);
+  const scheduleWords = task.repeat ? scheduleText(task.repeat) : NOT_SCHEDULED;
+  const scheduleNote = task.state === 'scheduled' && task.at ? `Next run ${shortDateTime(task.at)}` : !locked ? RUNS_WHEN_STARTED : undefined;
   const details = [
     {label: 'Workflow', icon: WorkflowIcon, value: workflow?.name ?? 'Not picked yet', text: workflow?.name ?? 'Not picked yet'},
+    {
+      // When it runs and how it repeats: set here, on the task, never on its workflow.
+      label: 'Schedule',
+      icon: CalendarClock,
+      value: (
+        <VStack gap={1}>
+          <Text>{scheduleWords}</Text>
+          {scheduleNote && <Text type="supporting">{scheduleNote}</Text>}
+          {!locked && (
+            <Popover
+              isOpen={isScheduling}
+              onOpenChange={open => {
+                if (open) setScheduleDraft(task.repeat ?? DEFAULT_SCHEDULE);
+                setIsScheduling(open);
+              }}
+              placement="below"
+              width={360}
+              label="Schedule"
+              content={
+                <VStack gap={3}>
+                  <Text type="label">When should this task run?</Text>
+                  <ScheduleFields value={scheduleDraft} onChange={setScheduleDraft} />
+                  <HStack gap={2} hAlign="end" wrap="wrap">
+                    {task.repeat && (
+                      <Button label="Don’t schedule" variant="ghost" size="sm" onClick={() => { onChange({repeat: undefined, state: 'notStarted', at: undefined}); setIsScheduling(false); }} />
+                    )}
+                    <Button label="Cancel" variant="ghost" size="sm" onClick={() => setIsScheduling(false)} />
+                    <Button
+                      label="Save"
+                      variant="primary"
+                      size="sm"
+                      isDisabled={!isScheduleComplete(scheduleDraft)}
+                      onClick={() => {
+                        const next = nextRunOf(scheduleDraft);
+                        onChange({repeat: scheduleDraft, state: 'scheduled', at: next ? isoMinute(next) : undefined});
+                        setIsScheduling(false);
+                      }}
+                    />
+                  </HStack>
+                </VStack>
+              }>
+              <Button label={task.repeat ? 'Change schedule' : 'Set a schedule'} size="sm" isDisabled={!workflow} tooltip={!workflow ? 'Pick a workflow first' : undefined} />
+            </Popover>
+          )}
+        </VStack>
+      ),
+      text: scheduleNote ? `${scheduleWords}. ${scheduleNote}` : scheduleWords,
+    },
     {
       label: 'Due',
       icon: CalendarCheck,

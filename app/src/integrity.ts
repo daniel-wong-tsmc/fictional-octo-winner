@@ -4,7 +4,7 @@
 
 import {TICKETS} from './data';
 import {TASK_LIST, hasRun, upstreamTask} from './workTasks';
-import {NOW} from './schedule';
+import {NOW, isoMinute, nextRunOf} from './schedule';
 import {SEED_HANDOFFS} from './handoffs';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, stepPosition} from './workflow';
 import {SHARED_DATA, workflowOwner} from './sharedData';
@@ -159,7 +159,9 @@ export function dataProblems(): string[] {
     if (t.ticketId !== undefined && (!TICKETS[t.ticketId] || TICKETS[t.ticketId].workflow !== w?.name)) problems.push(`Task ${t.id}: step page ${t.ticketId} isn't a step of its workflow.`);
     // A task stuck on someone else's data never ran, so its workflow has no run for it.
     if (hasRun(t) && t.state !== 'upstreamFailed' && w && !w.runs.some(r => r.period === t.period)) problems.push(`Task ${t.id}: ${w.name} has no run "${t.period}".`);
-    if (t.state === 'scheduled' && w && t.at !== w.nextRunAt && new Date(t.at ?? '') <= NOW) problems.push(`Task ${t.id}: scheduled for a time that has passed.`);
+    // A scheduled task runs at a time still to come, and a repeating one at the next time its schedule says.
+    if (t.state === 'scheduled' && (!t.at || new Date(t.at) <= NOW)) problems.push(`Task ${t.id}: scheduled for a time that has passed.`);
+    if (t.state === 'scheduled' && t.repeat && t.at !== (nextRunOf(t.repeat) ? isoMinute(nextRunOf(t.repeat)!) : undefined)) problems.push(`Task ${t.id}: runs at ${t.at}, not when its schedule next says.`);
     if (hasRun(t) && t.at && new Date(t.at) > NOW) problems.push(`Task ${t.id}: ran after today.`);
     const inputIds = w ? w.steps.flatMap(st => st.inputs.map((_, k) => `${st.id}-in-${k}`)) : [];
     if (t.due && !/^\d{4}-\d{2}-\d{2}$/.test(t.due)) problems.push(`Task ${t.id}: due "${t.due}" isn't a date.`);
