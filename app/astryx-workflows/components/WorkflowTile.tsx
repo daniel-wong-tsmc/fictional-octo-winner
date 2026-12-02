@@ -52,6 +52,8 @@ export type WorkflowTileContent =
       reads: string;
       /** The form the data comes in, for data another workflow passes on (via 'workflow' or 'shared'). */
       format?: WorkflowDataFormat;
+      /** The name people gave the input. Shown as its Name in place of the file or data name. */
+      label?: string;
     }
   | {
       kind: 'step';
@@ -90,8 +92,8 @@ function inputDataType(c: InputContent): string {
   return fileType(c.reads) ?? (c.source ? `Table from ${c.source}` : '');
 }
 
-/** What the data is called: the uploaded file, or what it reads from an app or another workflow. */
-const inputName = (c: InputContent) => (c.via === 'upload' ? c.source : c.reads);
+/** What the data is called: the name people gave it, else the uploaded file or what it reads from an app or another workflow. */
+const inputName = (c: InputContent) => c.label || (c.via === 'upload' ? c.source : c.reads);
 
 /** The title and labeled details for a tile. Exported so text versions (search, tooltips) match the tile. */
 export function tileText(c: WorkflowTileContent): {title: string; details: {label: string; value: string}[]} {

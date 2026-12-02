@@ -61,7 +61,11 @@ type StepKind = 'input' | 'instructions' | 'output';
  * source 'shared' reads data someone else's workflow shares with you (SHARED_DATA): app is their workflow,
  * resource the data.
  */
-type InputStep = {kind: 'input'; source: 'upload' | 'mcp' | 'workflow' | 'shared' | null; fileName: string; sheets: string[]; app: string; resource: string};
+type InputStep = {
+  kind: 'input'; source: 'upload' | 'mcp' | 'workflow' | 'shared' | null; fileName: string; sheets: string[]; app: string; resource: string;
+  /** The name people give it, shown on its tile and on tasks in place of the file or data name. Empty: that name. */
+  name?: string;
+};
 /**
  * An LLM step. python is the code it runs: written by the AI on its last run (empty until it runs), or by the
  * person when isCodeEdited. topP and temperature are its advanced settings.
@@ -564,10 +568,11 @@ function StepPageButton({ticketId, forStep}: {ticketId: number; forStep?: string
 }
 
 /** A tile's details under the same labels the tile uses, such as Data type and Name, so tile and panel agree. */
-function TileDetails({content}: {content: WorkflowTileContent}) {
+/** The tile's own labeled details. `skip` leaves out ones the panel already edits, such as an Input's Name. */
+function TileDetails({content, skip = []}: {content: WorkflowTileContent; skip?: string[]}) {
   return (
     <MetadataList>
-      {tileText(content).details.map(d => <MetadataListItem key={d.label} label={d.label}>{d.value}</MetadataListItem>)}
+      {tileText(content).details.filter(d => !skip.includes(d.label)).map(d => <MetadataListItem key={d.label} label={d.label}>{d.value}</MetadataListItem>)}
     </MetadataList>
   );
 }
@@ -694,7 +699,14 @@ function StepPanel({tileId, step, title, content, stepTrial, sectionTitle, run, 
       {step.kind === 'input' && (
         <>
           <Text type="label">Data</Text>
-          {content && step.source && <TileDetails content={content} />}
+          <TextInput
+            label="Name"
+            description="Optional. Shows on the tile and on tasks. Leave it empty to use the file or data name."
+            placeholder={(step.source === 'upload' ? step.fileName : step.resource) || 'Name this input'}
+            value={step.name ?? ''}
+            onChange={name => onChange({...step, name})}
+          />
+          {content && step.source && <TileDetails content={content} skip={['Name']} />}
           <InputPanel step={step} onChange={onChange} />
         </>
       )}
@@ -1345,6 +1357,7 @@ function tileContents(board: BoardNode[], links: Link[]): Map<string, WorkflowTi
         kind: 'input',
         source: s.source === 'upload' ? s.fileName : s.source ? s.app : '',
         via: s.source,
+        label: s.name?.trim() || undefined,
         reads: s.source === 'upload' ? s.sheets.join(', ') : s.source ? s.resource : '',
         // Data another workflow passes on says what form it comes in: that workflow's Handoff format.
         format: s.source === 'shared' ? sharedByName(s.resource)?.format

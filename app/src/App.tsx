@@ -7,7 +7,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Text} from '@astryxdesign/core/Text';
 import {
-  Home as HomeIcon, Plus, UserCircle, Workflow,
+  Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
 import {TASK_LIST, type WorkTask} from './workTasks';
@@ -28,6 +28,8 @@ import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
 import {PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
+import {loadState, saveState, clearState} from './saved';
+import {AlertDialog} from '@astryxdesign/core/AlertDialog';
 import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, toColumns, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
 
 function useHashRoute(): string {
@@ -64,17 +66,42 @@ export default function App() {
   // #workflow-new?data=<id> starts a new workflow with data someone shared as its first input.
   const startData = new URLSearchParams(query).get('data') ?? undefined;
   const openChat = CHATS.find(c => route === `chat-${c.id}`) ?? null;
+  // What this browser saved last (src/saved.ts), read once: a reload keeps the person's workflows, tasks and approvals.
+  const [stored] = useState(loadState);
   // Tasks: each one run of a workflow on its own data. Home's board shows these.
-  const [tasks, setTasks] = useState<WorkTask[]>(TASK_LIST);
+  const [tasks, setTasks] = useState<WorkTask[]>(stored?.tasks ?? TASK_LIST);
   const updateTask = (id: string, change: Partial<WorkTask>) => setTasks(prev => prev.map(t => (t.id === id ? {...t, ...change} : t)));
   // Tickets the person approved here. A ticket's condition is read from the ticket plus this.
-  const [approved, setApproved] = useState<number[]>([]);
+  const [approved, setApproved] = useState<number[]>(stored?.approved ?? []);
   const [handoffs] = useState<Handoff[]>(SEED_HANDOFFS);
   // Workflows that come with the prototype, each stored as a board like a built one: its page and its Edit
   // board both read that board. Any of them can be deleted.
-  const [prefilled, setPrefilled] = useState(() => PREFILLED_WORKFLOWS.map(w => ({workflow: w, name: w.name, saved: boardFromWorkflow(w)})));
+  const examplePrefilled = () => PREFILLED_WORKFLOWS.map(w => ({workflow: w, name: w.name, saved: boardFromWorkflow(w)}));
+  const [prefilled, setPrefilled] = useState(() =>
+    stored
+      ? stored.prefilled.flatMap(s => {
+          const w = PREFILLED_WORKFLOWS.find(x => x.id === s.id);
+          return w ? [{workflow: w, name: s.name, saved: s.saved}] : [];
+        })
+      : examplePrefilled(),
+  );
   // Workflows saved from the board.
-  const [built, setBuilt] = useState<BuiltWorkflow[]>([]);
+  const [built, setBuilt] = useState<BuiltWorkflow[]>(stored?.built ?? []);
+  // Every change is kept in this browser right away.
+  useEffect(() => {
+    saveState({tasks, approved, prefilled: prefilled.map(p => ({id: p.workflow.id, name: p.name, saved: p.saved})), built});
+  }, [tasks, approved, prefilled, built]);
+  const [isResetting, setIsResetting] = useState(false);
+  /** Back to the example data: drops everything this browser saved. */
+  const resetData = () => {
+    clearState();
+    setTasks(TASK_LIST);
+    setApproved([]);
+    setPrefilled(examplePrefilled());
+    setBuilt([]);
+    window.location.hash = 'home';
+    toast({body: 'Back to the example data.'});
+  };
   const toast = useToast();
   const editId = Number(route.match(/^workflow-edit-(\d+)$/)?.[1] ?? NaN);
   /**
@@ -267,6 +294,7 @@ export default function App() {
           footer={
             <SideNavSection title="Account" isHeaderHidden>
               <SideNavItem label="Daniel" icon={UserCircle} />
+              <SideNavItem label="Reset example data" icon={RotateCcw} onClick={() => setIsResetting(true)} />
             </SideNavSection>
           }>
           <SideNavSection title="Main" isHeaderHidden>
@@ -297,6 +325,17 @@ export default function App() {
               />
             ))}
           </SideNavSection>
+          <AlertDialog
+            isOpen={isResetting}
+            onOpenChange={setIsResetting}
+            title="Reset to the example data?"
+            description="This browser keeps every workflow, task and approval you change, so a reload doesn't lose them. Resetting drops all of that, including workflows you built, and brings back the examples."
+            actionLabel="Reset example data"
+            onAction={() => {
+              setIsResetting(false);
+              resetData();
+            }}
+          />
         </SideNav>
       }>
       {fullPage ? (
