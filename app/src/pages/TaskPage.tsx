@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import {Button} from '@astryxdesign/core/Button';
+import {IconButton} from '@astryxdesign/core/IconButton';
 import {Icon} from '@astryxdesign/core/Icon';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
@@ -13,7 +14,7 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Play, Plug, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
+import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Play, Plug, RotateCcw, Send, Upload, Workflow as WorkflowIcon, X} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
@@ -121,6 +122,66 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
         </VStack>
       ),
       text: dueText,
+    },
+    {
+      // Follows its workflow's Output, with this task's own changes: who's left out, and who's added.
+      label: 'Sends to',
+      icon: Send,
+      value: !workflow ? 'Pick a workflow first' : (
+        <VStack gap={2}>
+          {!usual.length && !added.length && <Text type="supporting">Its workflow sends to nobody yet.</Text>}
+          {usual.map(p => {
+            const isRemoved = removed.includes(p);
+            return (
+              <VStack key={p} gap={0}>
+                <Text color={isRemoved ? 'secondary' : undefined}>{p}</Text>
+                <HStack gap={1} vAlign="center" hAlign="between">
+                  <Text type="supporting">{isRemoved ? 'Not sent for this task' : 'From the workflow'}</Text>
+                  {!locked && (isRemoved ? (
+                    <IconButton label={`Send to ${p} again`} tooltip="Send again" icon={<Icon icon={RotateCcw} />} variant="ghost" size="sm" onClick={() => onChange({sendToRemoved: removed.filter(x => x !== p)})} />
+                  ) : (
+                    <IconButton label={`Don’t send to ${p}`} tooltip="Don’t send for this task" icon={<Icon icon={X} />} variant="ghost" size="sm" onClick={() => onChange({sendToRemoved: [...removed, p]})} />
+                  ))}
+                </HStack>
+              </VStack>
+            );
+          })}
+          {added.map(p => (
+            <VStack key={p} gap={0}>
+              <Text>{p}</Text>
+              <HStack gap={1} vAlign="center" hAlign="between">
+                <Text type="supporting">Added for this task</Text>
+                {!locked && <IconButton label={`Remove ${p}`} tooltip="Remove" icon={<Icon icon={X} />} variant="ghost" size="sm" onClick={() => onChange({sendToAdded: added.filter(x => x !== p)})} />}
+              </HStack>
+            </VStack>
+          ))}
+          {!locked && (
+            <Tokenizer
+              label="Add someone for this task"
+              isLabelHidden
+              placeholder="Add a name or email"
+              searchSource={SEND_SOURCE}
+              hasCreate
+              debounceMs={0}
+              value={[]}
+              onChange={people => {
+                const names = people.map(x => x.label);
+                const back = names.filter(n => removed.includes(n));
+                const fresh = names.filter(n => !usual.includes(n) && !added.includes(n));
+                if (back.length) onChange({sendToRemoved: removed.filter(x => !back.includes(x))});
+                if (fresh.length) onChange({sendToAdded: [...added, ...fresh]});
+              }}
+              width={200}
+            />
+          )}
+          {!locked && changed && (
+            <HStack>
+              <Button label="Use usual recipients" variant="ghost" size="sm" onClick={() => onChange({sendToAdded: undefined, sendToRemoved: undefined})} />
+            </HStack>
+          )}
+        </VStack>
+      ),
+      text: workflow ? [...usual.filter(p => !removed.includes(p)), ...added].join(', ') || 'Nobody yet' : 'Pick a workflow first',
     },
   ];
   const summary = (workflow
@@ -274,67 +335,6 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
         </Dialog>
       )}
 
-      <OverviewSection title="Sends to" description="Follows its workflow’s Output, so a change there reaches this task too. Change who gets this task’s output here; the workflow and its other tasks don’t change.">
-        {workflow ? (
-          <VStack gap={3}>
-            {usual.length || added.length ? (
-              <List hasDividers edge="bleed">
-                {usual.map(p => {
-                  const isRemoved = removed.includes(p);
-                  return (
-                    <ListItem
-                      key={p}
-                      startContent={<Icon icon={User} color="secondary" />}
-                      label={<Text weight="medium" color={isRemoved ? 'secondary' : undefined}>{p}</Text>}
-                      description={<Text type="supporting">{isRemoved ? 'From the workflow. Not sent for this task' : 'From the workflow'}</Text>}
-                      endContent={locked ? undefined : isRemoved ? (
-                        <Button label="Send again" variant="ghost" size="sm" onClick={() => onChange({sendToRemoved: removed.filter(x => x !== p)})} />
-                      ) : (
-                        <Button label="Don’t send" variant="ghost" size="sm" onClick={() => onChange({sendToRemoved: [...removed, p]})} />
-                      )}
-                    />
-                  );
-                })}
-                {added.map(p => (
-                  <ListItem
-                    key={p}
-                    startContent={<Icon icon={User} color="secondary" />}
-                    label={<Text weight="medium">{p}</Text>}
-                    description={<Text type="supporting">Added for this task</Text>}
-                    endContent={locked ? undefined : <Button label="Remove" variant="ghost" size="sm" onClick={() => onChange({sendToAdded: added.filter(x => x !== p)})} />}
-                  />
-                ))}
-              </List>
-            ) : (
-              <Text type="supporting">Its workflow sends to nobody yet.</Text>
-            )}
-            {!locked && (
-              <HStack gap={2} vAlign="end" wrap="wrap">
-                <Tokenizer
-                  label="Add someone for this task"
-                  description="Type a person’s name or email, then press Enter."
-                  placeholder="Name or email"
-                  searchSource={SEND_SOURCE}
-                  hasCreate
-                  debounceMs={0}
-                  value={[]}
-                  onChange={people => {
-                    const names = people.map(x => x.label);
-                    const back = names.filter(n => removed.includes(n));
-                    const fresh = names.filter(n => !usual.includes(n) && !added.includes(n));
-                    if (back.length) onChange({sendToRemoved: removed.filter(x => !back.includes(x))});
-                    if (fresh.length) onChange({sendToAdded: [...added, ...fresh]});
-                  }}
-                  width={360}
-                />
-                {changed && <Button label="Use usual recipients" variant="ghost" onClick={() => onChange({sendToAdded: undefined, sendToRemoved: undefined})} />}
-              </HStack>
-            )}
-          </VStack>
-        ) : (
-          <EmptyState isCompact title="No workflow yet" description="Pick a workflow above to see who gets this task’s output." />
-        )}
-      </OverviewSection>
 
     </OverviewFrame>
   );
