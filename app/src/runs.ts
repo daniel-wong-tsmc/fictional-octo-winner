@@ -192,7 +192,7 @@ const NA_TARGET_ADJUSTMENT: Record<string, Record<string, TileRunDetail>> = {
       output: {columns: ['Customer', 'Node', 'New billing target'], rows: [['Customer A', 'N3', '-700'], ['Customer B', 'N5', '-300'], ['Customer E', 'N5', '-175']], total: '3 rows'},
       ticketId: 13,
     },
-    out: {status: 'waiting', numbers: [['Rows', '3']], problem: 'Needs approval from YF C. on Step 3 before it is sent to YH H.'},
+    out: {status: 'waiting', numbers: [['Rows', '3']], problem: 'Needs approval from YF C. on Step 3 before it is sent to WH H.'},
   },
 };
 

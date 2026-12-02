@@ -69,7 +69,7 @@ export const SCHEDULE_PRESETS: Schedule[] = [
   {repeat: 'weekly', days: ['Monday'], time: '08:00'},
   {repeat: 'daily', time: '07:00'},
 ];
-export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops', 'YH H.', 'YF C.'];
+export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops', 'YH H.', 'YF C.', 'WH H.'];
 /** First name of a PEOPLE entry ("Daniel (you)" gives "Daniel"). Defined here because sharedData.ts, which has personName, imports this file. */
 export const firstName = (person: string) => person.split(/[ ,(]/)[0];
 /** Your first name, as run details say it ("Approved by Daniel"). */
@@ -302,7 +302,7 @@ export const AT_RISK_FOLLOW_UPS: Workflow = {
 
 /**
  * Reviews North America billing targets against their gaps and proposes adjusted targets. Its first run (week of
- * Nov 16) finished and waits at Step 3 for YF C.'s approval; once approved, the targets go to YH H.
+ * Nov 16) finished and waits at Step 3 for YF C.'s approval; once approved, the targets go to WH H. (not YH H., who sends the Daily Monitor Tool).
  */
 export const NA_TARGET_ADJUSTMENT: Workflow = {
   id: 5,
@@ -312,7 +312,7 @@ export const NA_TARGET_ADJUSTMENT: Workflow = {
   createdAt: '2026-11-16T10:00',
   ...timing(SCHEDULE_PRESETS[1]),
   approver: PEOPLE[4],
-  destinations: [PEOPLE[3]],
+  destinations: [PEOPLE[5]],
   outputFormat: 'Excel sheet',
   steps: [
     {

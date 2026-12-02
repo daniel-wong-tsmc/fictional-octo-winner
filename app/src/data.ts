@@ -310,7 +310,7 @@ export const TICKETS: Record<number, Ticket> = {
     instructions: 'For [customer] [node], if there are constraints, then look at the total number that we are expecting in the output and subtract it by how much the customer requires. Divide that number in half and set this as the new billing target.',
     agentSummary: ['Took the 3 customer and node pairs with a constraint', 'Subtracted what each customer requires from the expected output', 'Halved the difference and set it as the new billing target'],
     python: `drivers = read_sheet("Gap drivers").query("Constrained == 'Yes'")\ndrivers["New billing target"] = (drivers["Expected output"] - drivers["Customer requires"]) / 2\nwrite_sheet("NA billing targets", drivers[["Customer", "Node", "Expected output", "Customer requires", "New billing target"]])`,
-    outputs: [{name: 'NA billing targets', stats: ['3 rows', '5 columns'], feedsInto: [['person', 'YH H.', '#home']], sheet: 'NA billing targets'}],
+    outputs: [{name: 'NA billing targets', stats: ['3 rows', '5 columns'], feedsInto: [['person', 'WH H.', '#home']], sheet: 'NA billing targets'}],
     sheets: {
       'Gap drivers': {kind: 'Input', columns: ['Customer', 'Node', 'Part number', 'Driver', 'Constrained'], rows: [
         ['Customer A', 'N3', 'PN-30412', 'N3 capacity below plan in MPS', 'Yes'], ['Customer C', 'N7', 'PN-70933', 'CASD committed date 16 days late', 'No'],
