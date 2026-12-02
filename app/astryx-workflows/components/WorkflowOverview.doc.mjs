@@ -28,7 +28,7 @@ export default {
     {name: 'isDraft', type: 'boolean', description: 'A draft hasn’t been turned on: the page says Draft and shows no next run.', default: 'false'},
     {name: 'isInPanel', type: 'boolean', description: 'Shown in a side panel, which has its own header: leaves out the breadcrumbs.', default: 'false'},
     {name: 'tiles', type: 'WorkflowTileContent[]', description: 'The workflow’s tiles in run order. Copy as Markdown lists them as Steps.'},
-    {name: 'fullPageHref', type: 'string', description: 'The page’s own address. Copy link copies it and Copy as Markdown links to it; with isInPanel the title becomes a link to it.'},
+    {name: 'fullPageHref', type: 'string', description: 'The page’s own address. Copy link copies it and Copy as Markdown links to it. The title is never a link.'},
     {name: 'homeHref', type: 'string', description: 'Where the Home breadcrumb goes.', default: "'#home'"},
   ],
   examples: [

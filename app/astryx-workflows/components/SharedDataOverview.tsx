@@ -32,7 +32,7 @@ export type SharedDataOverviewProps = {
   homeHref?: string;
   /** Shown in a side panel, which has its own header: leaves out the breadcrumbs. */
   isInPanel?: boolean;
-  /** In a side panel: the full page's address. The title links there. */
+  /** The full page's address, for Copy link and Copy as Markdown. The title is never a link. */
   fullPageHref?: string;
 };
 
@@ -68,7 +68,6 @@ export function SharedDataOverview({
         note={note}
         name={name}
         share={fullPageHref ? {href: fullPageHref, markdown} : undefined}
-        nameHref={isInPanel ? fullPageHref : undefined}
         summary={summary}
         actions={
           failure ? (

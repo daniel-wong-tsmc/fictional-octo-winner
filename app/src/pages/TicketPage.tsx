@@ -240,7 +240,7 @@ export function TicketPage({
   onUndoApprove: (id: number) => void;
   /** Shown in Home's side panel, which has its own header: leaves out the breadcrumbs. */
   isInPanel?: boolean;
-  /** In Home's side panel: this page's own address. Its title links there. */
+  /** This page's own address, for Copy link and Copy as Markdown. The title is never a link. */
   fullPageHref?: string;
 }) {
   const t = TICKETS[id];
@@ -328,7 +328,6 @@ export function TicketPage({
         status={STATUS[status]}
         note={`Part of ${t.workflow}`}
         name={t.step}
-        nameHref={isInPanel ? fullPageHref : undefined}
         share={fullPageHref ? {href: fullPageHref, markdown: overviewMarkdown({
           name: t.step,
           status: STATUSES[STATUS[status]].label,

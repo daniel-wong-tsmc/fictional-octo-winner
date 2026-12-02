@@ -11,7 +11,6 @@ import {Card} from '@astryxdesign/core/Card';
 import {MetadataList, MetadataListItem} from '@astryxdesign/core/MetadataList';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
-import {Link} from '@astryxdesign/core/Link';
 import {Icon} from '@astryxdesign/core/Icon';
 import {ChevronRight, FileText, Link2, type LucideIcon} from 'lucide-react';
 import type {WorkflowTileTone} from '../components/WorkflowTile';
@@ -76,14 +75,12 @@ export function OverviewFrame({crumbs, homeHref = '#home', isInPanel = false, as
 }
 
 /** Status line, name and one sentence on the left; the page's buttons on the right, with an optional note under them. */
-export function OverviewHeading({status, note, name, nameHref, share, summary, actions, actionsNote}: {
+export function OverviewHeading({status, note, name, share, summary, actions, actionsNote}: {
   /** A status from STATUSES, or a tone and label of its own. */
   status: StatusKey | {tone: StatusTone; label: string};
   /** Next to the status, such as "Next run: …" or "Updated …". */
   note: string;
   name: string;
-  /** In Home's side panel: the page's own address, so its title opens the full page. */
-  nameHref?: string;
   /** Copy link and Copy as Markdown at the top, so the page can be shared: its address and a Markdown summary. */
   share?: {href: string; markdown: string};
   summary: string;
@@ -99,7 +96,7 @@ export function OverviewHeading({status, note, name, nameHref, share, summary, a
           <Text type="supporting">{note}</Text>
         </HStack>
         <Heading level={1} textWrap="balance">
-          {nameHref ? <Link href={nameHref} type="inherit" color="inherit" tooltip="Open full page">{name}</Link> : name}
+          {name}
         </Heading>
         <Text type="supporting">{summary}</Text>
       </VStack>

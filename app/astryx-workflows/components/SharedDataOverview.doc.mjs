@@ -28,7 +28,7 @@ export default {
     {name: 'useHref', type: 'string', description: 'Where Use in a new workflow goes.', required: true},
     {name: 'failure', type: '{message: string; askLabel: string; onAsk: () => void}', description: 'Set when the last run failed. Shows the message and a button to ask the owner instead of Use in a new workflow.'},
     {name: 'isInPanel', type: 'boolean', description: 'Shown in a side panel, which has its own header: leaves out the breadcrumbs.', default: 'false'},
-    {name: 'fullPageHref', type: 'string', description: 'The page’s own address. Copy link copies it and Copy as Markdown links to it; with isInPanel the title becomes a link to it.'},
+    {name: 'fullPageHref', type: 'string', description: 'The page’s own address. Copy link copies it and Copy as Markdown links to it. The title is never a link.'},
     {name: 'homeHref', type: 'string', description: 'Where the Home breadcrumb goes.', default: "'#home'"},
   ],
   examples: [

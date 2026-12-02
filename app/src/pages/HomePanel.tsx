@@ -29,8 +29,8 @@ const HOME_REVEAL = 160;
 
 /**
  * Home's side panel. Clicking a card on Home's board opens that card's page here, sliding in from the right,
- * so the board stays in view. The handle on its left edge drags it wider or narrower. The page's title (its
- * nameHref) opens the full page.
+ * so the board stays in view. The handle on its left edge drags it wider or narrower. The page's title is
+ * plain text; its Copy link gives the full page.
  *
  * `route` is the page shown (such as "workflow-1"), or null when closed; `page` is that page, rendered with
  * isInPanel. The last page stays rendered while the panel slides out.
