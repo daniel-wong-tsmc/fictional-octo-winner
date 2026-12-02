@@ -3,7 +3,6 @@
 // and the board's Input tile ("Data shared with you") all read this list, so a shared output looks the same
 // everywhere.
 
-import {upstreamFailedLine} from '@workspace/astryx-workflows/components/WorkflowBoard';
 import {PEOPLE, PREFILLED_WORKFLOWS} from './workflow';
 import {scheduleText} from './schedule';
 import type {WorkflowDataFormat} from '@workspace/astryx-workflows/components/WorkflowTile';
@@ -142,7 +141,7 @@ export const SHARED_DATA: SharedData[] = ENTRIES.map(d => ({...d, lastRun: {resu
 export const personName = (person: string) => person.split(',')[0];
 
 /** What the receiver sees when the other workflow didn't produce its output. */
-export const failedMessage = (d: SharedData) => upstreamFailedLine(personName(d.owner));
+export const failedMessage = (d: SharedData) => `Error from previous owner. Please ask ${personName(d.owner)} to check their workflow.`;
 
 /** "From Marco Ruiz’s Pipeline health check". */
 export const sharedFrom = (d: SharedData) => `From ${personName(d.owner)}’s ${d.workflow}`;

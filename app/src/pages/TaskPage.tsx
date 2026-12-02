@@ -9,6 +9,7 @@ import {Layout, LayoutContent, LayoutFooter} from '@astryxdesign/core/Layout';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
+import {Banner} from '@astryxdesign/core/Banner';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
@@ -16,7 +17,7 @@ import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Databa
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
-import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
+import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type TheirTask, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
 import {InputPanel, SEND_SOURCE, blankInput, inputContent, inputReady, type InputStep} from './WorkflowBuilder';
 import {personName, sharedById, sharedFrom, sharedHref} from '../sharedData';
@@ -28,6 +29,31 @@ export type TaskWorkflow = {id: number; name: string; isDraft?: boolean; schedul
 export function taskWorkflow(id: number, name: string, schedule: string, tiles: {id: string; content: WorkflowTileContent}[], isDraft?: boolean): TaskWorkflow {
   const sendTo = [...new Set(tiles.flatMap(t => (t.content.kind === 'output' ? t.content.sendTo : [])))];
   return {id, name, isDraft, schedule, inputs: tiles.filter(t => t.content.kind === 'input'), sendTo};
+}
+
+/** What a task stuck on someone else's data says: only that, never why. */
+export const ERROR_FROM_PREVIOUS_OWNER = 'Error from previous owner';
+
+/**
+ * The page for another profile's own task that reads an output of yours (`THEIR_TASKS`). Its owner sees its
+ * workflow and that it's stuck on your side, nothing more: it always waits, and runs by itself once your data
+ * arrives.
+ */
+export function TheirTaskPage({task, isWaiting, isInPanel, fullPageHref}: {task: TheirTask; isWaiting: boolean; isInPanel?: boolean; fullPageHref?: string}) {
+  const details = [{label: 'Workflow', icon: WorkflowIcon, value: task.workflow}];
+  return (
+    <OverviewFrame crumbs={[{label: task.title}]} isInPanel={isInPanel} aside={<OverviewDetails items={details} />}>
+      <OverviewHeading
+        status={isWaiting ? 'waitingForData' : 'done'}
+        note={`${isWaiting ? 'Waiting since' : 'Ran'} ${shortDateTime(task.at)}`}
+        name={task.title}
+        share={fullPageHref ? {href: fullPageHref, markdown: overviewMarkdown({name: task.title, status: STATUSES[isWaiting ? 'waitingForData' : 'done'].label, summary: task.workflow, details: details.map(d => ({label: d.label, value: d.value}))})} : undefined}
+        summary={isWaiting ? 'It runs by itself once the data arrives.' : `Ran ${task.workflow}.`}
+        actions={<></>}
+      />
+      {isWaiting && <Banner status="warning" title={ERROR_FROM_PREVIOUS_OWNER} collapsible={false} />}
+    </OverviewFrame>
+  );
 }
 
 /** Which icon a task's data shows, by where it comes from: the same three choices as an Input tile. */
@@ -50,7 +76,7 @@ export function taskWhen(t: WorkTask): string {
  * for this task only, in place of an input's usual source) and who gets its output. Opens in the side panel
  * from Home, like every page there.
  */
-export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onImport, onExtraInputs, onChange, isInPanel, fullPageHref}: {
+export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onImport, onExtraInputs, onChange, waitingOnThis = [], isInPanel, fullPageHref}: {
   task: WorkTask;
   workflows: TaskWorkflow[];
   /** The task's run on the board, when it has one. */
@@ -63,6 +89,8 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
   onExtraInputs: (data: InputStep[]) => void;
   /** Owner, due date, what it covers, and who it sends to for this task only. */
   onChange: (change: Partial<WorkTask>) => void;
+  /** Other people's workflows waiting on this task's output, such as "WH H.’s Revenue variance check". */
+  waitingOnThis?: string[];
   isInPanel?: boolean;
   fullPageHref?: string;
 }) {
@@ -117,9 +145,9 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
       text: dueText,
     },
   ];
-  const summary = workflow
+  const summary = (workflow
     ? `Runs ${workflow.name}${dataCount ? ' with data imported for this task' : ' on its usual data'}.`
-    : 'Pick the workflow this task runs.';
+    : 'Pick the workflow this task runs.') + (waitingOnThis.length ? ` ${waitingOnThis.join(' and ')} ${waitingOnThis.length > 1 ? 'are' : 'is'} waiting on this.` : '');
   return (
     <OverviewFrame crumbs={[{label: task.title}]} isInPanel={isInPanel} aside={<OverviewDetails items={details.map(({label, icon, value}) => ({label, icon, value}))} />}>
       <OverviewHeading
@@ -150,6 +178,9 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
           </>
         }
       />
+
+      {/* Stuck on someone else's data: it says only that, never why, and runs by itself once the data arrives. */}
+      {task.state === 'upstreamFailed' && <Banner status="warning" title={ERROR_FROM_PREVIOUS_OWNER} collapsible={false} />}
 
       <OverviewSection title="Workflow" description={locked ? 'Locked: this task has run, and its runs, step pages and outputs belong to this workflow.' : 'The workflow this task runs. You can change it until the task runs.'}>
         <VStack gap={3}>

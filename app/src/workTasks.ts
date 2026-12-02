@@ -62,17 +62,17 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, feeds: [], createdAt: '2026-11-02T08:30'},
   {id: 'sep-close', title: 'September close', workflowId: 1, origin: 'schedule', state: 'done', at: '2026-10-01T09:12', period: 'September 2026', imports: {}, feeds: [], createdAt: '2026-09-02T14:40'},
   // Weekly revenue report (workflow 2): each week's report feeds that month's close its total revenue.
-  {id: 'wk-oct26', title: 'Week of Oct 26', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-02T09:48', period: 'Week of Oct 26', imports: {}, feeds: ['oct-close'], createdAt: '2026-10-28T14:00'},
-  {id: 'wk-nov2', title: 'Week of Nov 2', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-09T10:05', period: 'Week of Nov 2', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-02T09:48'},
-  {id: 'wk-nov9', title: 'Week of Nov 9', workflowId: 2, origin: 'schedule', state: 'failed', at: '2026-11-16T09:12', period: 'Week of Nov 9', ticketId: 1, imports: {}, feeds: ['nov-close'], createdAt: '2026-11-09T10:05'},
-  {id: 'wk-nov16', title: 'Week of Nov 16', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
+  {id: 'wk-oct26', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-02T09:48', period: 'Week of Oct 26', imports: {}, feeds: ['oct-close'], createdAt: '2026-10-28T14:00'},
+  {id: 'wk-nov2', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'done', at: '2026-11-09T10:05', period: 'Week of Nov 2', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-02T09:48'},
+  {id: 'wk-nov9', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'failed', at: '2026-11-16T09:12', period: 'Week of Nov 9', ticketId: 1, imports: {}, feeds: ['nov-close'], createdAt: '2026-11-09T10:05'},
+  {id: 'wk-nov16', title: 'Revenue report', workflowId: 2, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: ['nov-close'], createdAt: '2026-11-16T09:12'},
   // At-risk account follow-ups (workflow 4): reads Marco Ruiz's At-risk accounts.
-  {id: 'fu-nov2', title: 'Follow-ups, week of Nov 2', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
-  {id: 'fu-nov9', title: 'Follow-ups, week of Nov 9', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
-  {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
+  {id: 'fu-nov2', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
+  {id: 'fu-nov9', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
+  {id: 'fu-nov16', title: 'Follow-ups', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
   // NA Target Adjustment (workflow 5): its first run waits at Step 3 for YF C.'s approval, not yours.
-  {id: 'na-nov16', title: 'NA targets, week of Nov 16', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-16T10:00'},
-  {id: 'na-nov23', title: 'NA targets, week of Nov 23', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
+  {id: 'na-nov16', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-16T10:00'},
+  {id: 'na-nov23', title: 'NA targets', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
   // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
   {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
@@ -80,13 +80,13 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},
 ];
 
-/** A task's state in the shared status words. A task that couldn't run is Failed, like its run. */
+/** A task's state in the shared status words. A task stuck on someone else's data is Waiting for data, never Failed. */
 export const TASK_STATUS: Record<TaskState, StatusKey> = {
   scheduled: 'neverRun',
   notStarted: 'neverRun',
   needsApproval: 'needsApproval',
   failed: 'failed',
-  upstreamFailed: 'failed',
+  upstreamFailed: 'waitingForData',
   done: 'done',
 };
 
@@ -122,3 +122,32 @@ export const taskSendTo = (t: WorkTask, workflowSendTo: string[]) => [
 
 /** Whether a task sends to different people than its workflow. */
 export const sendToChanged = (t: WorkTask) => !!(t.sendToAdded?.length || t.sendToRemoved?.length);
+
+/**
+ * Tasks of other profiles' own workflows that read an output of yours. Their workflows aren't yours, so only
+ * their owner sees these. A task waits for your run of the same period: until it's done the task is Waiting
+ * for data (it always waits, and runs by itself once your data arrives), and its owner sees only that it's
+ * stuck on your side, never why.
+ */
+export type TheirTask = {
+  id: string;
+  /** Whose task it is: a PEOPLE entry, never you. */
+  owner: string;
+  title: string;
+  /** Their workflow's name. */
+  workflow: string;
+  /** Your workflow whose output it reads, by id. */
+  readsFrom: number;
+  /** The run of your workflow it needs. */
+  period: string;
+  /** When it should have run. */
+  at: string;
+};
+
+export const THEIR_TASKS: TheirTask[] = [
+  // WH H.'s Revenue variance check reads your Weekly revenue report, whose week of Nov 9 run failed at Step 1.
+  {id: 'wh-revenue-check', owner: 'WH H.', title: 'Revenue Check', workflow: 'Revenue variance check', readsFrom: 2, period: 'Week of Nov 9', at: '2026-11-16T09:12'},
+];
+
+/** Your task that a task of theirs waits for: your workflow's run of the same period. */
+export const blockingTask = (t: TheirTask, all: WorkTask[]) => all.find(x => x.workflowId === t.readsFrom && x.period === t.period);

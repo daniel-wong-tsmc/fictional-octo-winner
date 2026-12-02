@@ -3,7 +3,7 @@
 // error, which the browser tests treat as a failure.
 
 import {TICKETS} from './data';
-import {TASK_LIST, hasRun} from './workTasks';
+import {TASK_LIST, THEIR_TASKS, blockingTask, hasRun} from './workTasks';
 import {NOW} from './schedule';
 import {SEED_HANDOFFS} from './handoffs';
 import {MCP_APPS, PEOPLE, PREFILLED_WORKFLOWS, stepPosition} from './workflow';
@@ -166,6 +166,13 @@ export function dataProblems(): string[] {
     for (const p of t.sendToRemoved ?? []) if (w && !w.destinations.includes(p)) problems.push(`Task ${t.id}: stops sending to ${p}, whom its workflow doesn't send to.`);
     for (const p of t.sendToAdded ?? []) if (w?.destinations.includes(p)) problems.push(`Task ${t.id}: adds ${p}, whom its workflow already sends to.`);
     for (const k of Object.keys(t.imports)) if (!inputIds.includes(k)) problems.push(`Task ${t.id}: imports data for "${k}", which isn't an input of its workflow.`);
+  }
+  // Other people's tasks that read an output of yours: theirs, and waiting on a run of yours that exists.
+  for (const t of THEIR_TASKS) {
+    if (!PEOPLE.includes(t.owner) || t.owner === PEOPLE[0]) problems.push(`Their task ${t.id}: owner "${t.owner}" isn't someone else.`);
+    if (!PREFILLED_WORKFLOWS.some(w => w.id === t.readsFrom)) problems.push(`Their task ${t.id}: reads workflow ${t.readsFrom}, which doesn't exist.`);
+    else if (!blockingTask(t, TASK_LIST)) problems.push(`Their task ${t.id}: no task of yours for ${t.period}.`);
+    if (PREFILLED_WORKFLOWS.some(w => w.name === t.workflow)) problems.push(`Their task ${t.id}: "${t.workflow}" is one of your workflows.`);
   }
   for (const t of TASK_LIST) {
     for (const f of t.feeds) {

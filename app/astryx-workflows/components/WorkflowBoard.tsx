@@ -57,8 +57,8 @@ const STATE: Record<WorkflowBoardState, {dot: 'info' | 'success' | 'warning' | '
   unscheduled: {dot: STATUSES.neverRun.tone, step: '', when: NOT_SCHEDULED},
   draft: {dot: STATUSES.draft.tone, step: '', when: NOT_SCHEDULED},
   dataReady: {dot: STATUSES.ready.tone, step: '', when: 'Shared'},
-  dataFailed: {dot: STATUSES.failed.tone, step: '', when: STATUSES.failed.label},
-  upstreamFailed: {dot: STATUSES.failed.tone, step: '', when: STATUSES.failed.label},
+  dataFailed: {dot: STATUSES.waitingForData.tone, step: '', when: 'Waiting since'},
+  upstreamFailed: {dot: STATUSES.waitingForData.tone, step: '', when: 'Waiting since'},
   failed: {dot: STATUSES.failed.tone, step: 'failed', when: STATUSES.failed.label},
   needsApproval: {dot: 'info', step: 'needs approval', when: 'Notified'},
   missingData: {dot: 'warning', step: 'is missing data', when: 'Notified'},
@@ -87,7 +87,7 @@ const LANES: {title: string; icon: typeof Clock; empty: string; groups: {title?:
 ];
 
 /** What a card says when another person's workflow failed before it made the data you use. */
-export const upstreamFailedLine = (owner: string) => `Previous workflow failed to produce an output. Please ask ${owner} to check workflow.`;
+export const upstreamFailedLine = (owner: string) => `Missing input from ${owner}`;
 
 /** "Step 3 of 3 needs approval", the schedule for a scheduled run, or where shared data comes from. */
 export function boardLine(item: WorkflowBoardItem): string {

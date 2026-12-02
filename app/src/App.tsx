@@ -10,8 +10,8 @@ import {
   Check, Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
-import {TASK_LIST, type WorkTask} from './workTasks';
-import {TaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
+import {TASK_LIST, THEIR_TASKS, blockingTask, type TheirTask, type WorkTask} from './workTasks';
+import {TaskPage, TheirTaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
 import {SHARED_DATA, sharedById, type SharedData} from './sharedData';
@@ -160,7 +160,7 @@ export default function App() {
     setBuilt(prev => [...prev, {id, name, columns, saved, ...made, createdOn, createdAt: isoMinute(NOW)}]);
     // Its schedule makes its first task; without a schedule it gets one to start by hand.
     setTasks(prev => [...prev, {
-      id: `w${id}-first`, title: made.nextRunAt ? `${name}, ${shortDate(made.nextRunAt)}` : name, workflowId: id,
+      id: `w${id}-first`, title: name, workflowId: id,
       origin: made.nextRunAt ? 'schedule' : 'manual', state: made.nextRunAt ? 'scheduled' : 'notStarted', at: made.nextRunAt || undefined,
       imports: {}, feeds: [], createdAt: isoMinute(NOW),
     }]);
@@ -242,6 +242,11 @@ export default function App() {
     };
     return [data];
   });
+  /** Whether a task of someone else's is still waiting for your run of the same period. */
+  const isWaiting = (t: TheirTask) => {
+    const b = blockingTask(t, tasks);
+    return !b || !(b.state === 'done' || (b.ticketId !== undefined && approved.includes(b.ticketId)));
+  };
   /** Whether this profile approves the output of the workflow a step page belongs to. */
   const approvesTicket = (ticketId: number) => {
     const w = boardWorkflows.find(x => x.name === TICKETS[ticketId]?.workflow);
@@ -273,6 +278,9 @@ export default function App() {
         }),
         approved, boardWorkflows, SHARED_DATA, profile,
       ).map((item): WorkflowBoardItem => ({...item, workflowOwner: YOU, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}))
+      .concat(THEIR_TASKS.filter(t => samePerson(t.owner, profile)).map((t): WorkflowBoardItem => ({
+        id: `their-${t.id}`, title: t.title, workflow: t.workflow, state: isWaiting(t) ? 'upstreamFailed' : 'complete', owner: YOU, at: shortDateTime(t.at), href: `#task-${t.id}`,
+      })))
       .concat(received.map(d => ({id: d.id, title: d.name, workflow: '', state: 'dataReady' as const, owner: YOU, at: shortDateTime(d.lastRun.at), href: `#data-${d.id}`})));
   const openCount = attentionCount(homeItems);
   const isHome = route === 'home';
@@ -284,6 +292,8 @@ export default function App() {
    * this, so the panel always shows exactly the page. Null for any other route.
    */
   const detailPage = (r: string, isInPanel = false): {title: string; page: ReactElement} | null => {
+    const theirs = THEIR_TASKS.find(t => `task-${t.id}` === r);
+    if (theirs) return {title: 'Task', page: <TheirTaskPage key={theirs.id} task={theirs} isWaiting={isWaiting(theirs)} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
     const task = tasks.find(t => `task-${t.id}` === r);
     if (task) {
       const w = prefilled.find(p => p.workflow.id === task.workflowId)?.workflow;
@@ -306,6 +316,7 @@ export default function App() {
             }}
             onExtraInputs={extraInputs => updateTask(task.id, {extraInputs})}
             onChange={change => updateTask(task.id, change)}
+            waitingOnThis={THEIR_TASKS.filter(t => blockingTask(t, tasks)?.id === task.id && isWaiting(t)).map(t => `${personName(t.owner)}’s ${t.workflow}`)}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}
           />

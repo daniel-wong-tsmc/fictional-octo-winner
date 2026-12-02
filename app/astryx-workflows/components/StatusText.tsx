@@ -13,6 +13,8 @@ export type StatusTone = 'success' | 'info' | 'warning' | 'error' | 'neutral';
  * - needsApproval: a result waits for someone to approve it. Never "Waiting for approval".
  * - notRun: skipped in a past run, because something before it failed.
  * - neverRun: has never run at all, such as a draft's step.
+ * - waitingForData: can't run because someone else's workflow it reads from hasn't produced its data. Amber,
+ *   never red: nothing of yours failed. It runs by itself once the data arrives.
  */
 export const STATUSES = {
   done: {tone: 'success', label: 'Done'},
@@ -22,6 +24,7 @@ export const STATUSES = {
   needsApproval: {tone: 'info', label: 'Needs approval'},
   failed: {tone: 'error', label: 'Failed'},
   missingData: {tone: 'warning', label: 'Missing data'},
+  waitingForData: {tone: 'warning', label: 'Waiting for data'},
   stale: {tone: 'warning', label: 'Out of date'},
   notRun: {tone: 'neutral', label: 'Didn’t run'},
   neverRun: {tone: 'neutral', label: 'Not run yet'},
