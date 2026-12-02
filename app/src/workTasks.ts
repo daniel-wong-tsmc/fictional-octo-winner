@@ -83,8 +83,6 @@ export const TASK_STATUS: Record<TaskState, StatusKey> = {
 /** Whether the task has run: then its workflow is locked, because its runs, step pages and outputs belong to it. */
 export const hasRun = (t: WorkTask) => t.state === 'needsApproval' || t.state === 'failed' || t.state === 'upstreamFailed' || t.state === 'done';
 
-/** The tasks whose output this task uses: every task that lists it in feeds. */
-export const upstreamOf = (task: WorkTask, all: WorkTask[]) => all.filter(t => t.feeds.includes(task.id));
 
 const isoDate = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 

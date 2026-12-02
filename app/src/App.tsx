@@ -10,11 +10,11 @@ import {
   Home as HomeIcon, Plus, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
-import {TASK_LIST, TASK_STATUS, upstreamOf, type WorkTask} from './workTasks';
-import {TaskPage, taskWhen, taskWorkflow, type TaskLink, type TaskWorkflow} from './pages/TaskPage';
+import {TASK_LIST, type WorkTask} from './workTasks';
+import {TaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
-import {SHARED_DATA, personName, sharedById, sharedFrom, workflowOwner} from './sharedData';
+import {SHARED_DATA, sharedById} from './sharedData';
 import {SharedDataPage} from './pages/SharedDataPage';
 import {longDate, shortDate} from './dates';
 import {RUN_DETAILS, failureKind, runHref, firstFailedTile, ranBetween, type TileRunDetail} from './runs';
@@ -26,7 +26,7 @@ import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
 import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
-import {PEOPLE, PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
+import {PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
 import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, toColumns, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
 
@@ -165,33 +165,6 @@ export default function App() {
     ...prefilled.map(p => taskWorkflow(p.workflow.id, p.name, scheduleOf(p).schedule, toColumns(p.saved.board, p.saved.links, p.saved.sections).flat(), p.workflow.isDraft)),
     ...built.map(w => taskWorkflow(w.id, w.name, w.schedule, w.columns.flat())),
   ];
-  const workflowName = (id: number | null) => taskWorkflows.find(w => w.id === id)?.name ?? 'No workflow yet';
-  /** A task's linked tasks: upstream (tasks and shared data its data comes from), downstream (what uses its output). */
-  const linksOf = (task: WorkTask, inPanel: boolean): {upstream: TaskLink[]; downstream: TaskLink[]} => {
-    const open = (page: string) => (inPanel ? `#home?panel=${page}` : `#${page}`);
-    const asLink = (t: WorkTask): TaskLink => ({key: t.id, title: t.title, kind: 'task', note: `${workflowName(t.workflowId)}. ${taskWhen(t) || STATUSES.neverRun.label}`, status: TASK_STATUS[t.state], href: open(`task-${t.id}`)});
-    const reads = boardWorkflows.find(w => w.id === task.workflowId)?.sharedInputs ?? [];
-    const sharedUp: TaskLink[] = SHARED_DATA.filter(d => reads.includes(d.name)).map(d => ({
-      key: `data-${d.id}`, title: d.name, kind: 'shared', note: sharedFrom(d), status: d.lastRun.result === 'ready' ? 'ready' : 'failed', href: open(`data-${d.id}`),
-    }));
-    // Someone else's workflow that reads a shared value this task's workflow makes.
-    const theirs = [...new Set(handoffs.filter(h => h.workflow === workflowName(task.workflowId)).flatMap(h => h.usedBy))]
-      .filter(name => workflowOwner(name) && workflowOwner(name) !== PEOPLE[0]);
-    const colleagueDown: TaskLink[] = theirs.map(name => {
-      const d = SHARED_DATA.find(x => x.workflow === name);
-      return {key: `their-${name}`, title: name, kind: 'colleague', note: `${personName(workflowOwner(name) ?? '')}’s workflow, its next run uses this task’s output`, status: d ? (d.lastRun.result === 'ready' ? 'ready' : 'failed') : 'neverRun'};
-    });
-    return {
-      upstream: [...upstreamOf(task, tasks).map(asLink), ...sharedUp],
-      // Downstream is by workflow: its name and owner. The page says whether it has this task's output yet.
-      downstream: [
-        ...[...new Set(task.feeds.flatMap(id => tasks.filter(t => t.id === id)).map(t => t.workflowId))].flatMap(id =>
-          id === null ? [] : [{key: `wf-${id}`, title: workflowName(id), kind: 'task' as const, note: `Owner: ${personName(PEOPLE[0])}`, status: 'neverRun' as const, href: open(`workflow-${id}`)}],
-        ),
-        ...colleagueDown.map(c => ({...c, note: `Owner: ${personName(workflowOwner(c.title) ?? '')}`})),
-      ],
-    };
-  };
   const addTask = () => {
     const id = `new-${tasks.filter(t => t.id.startsWith('new-')).length + 1}`;
     setTasks(prev => [...prev, {id, title: 'New task', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: isoMinute(NOW)}]);
@@ -224,7 +197,6 @@ export default function App() {
             key={task.id}
             task={task}
             workflows={taskWorkflows}
-            {...linksOf(task, isInPanel)}
             runHref={w && runIndex >= 0 && RUN_DETAILS[w.id]?.[task.period!] ? runHref(w.id, runIndex) : undefined}
             onRename={title => updateTask(task.id, {title})}
             onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}, sendToAdded: undefined, sendToRemoved: undefined})}

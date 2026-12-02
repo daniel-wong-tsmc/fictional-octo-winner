@@ -13,7 +13,7 @@ import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
 import {ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
-import {StatusText, STATUSES, type StatusKey} from '@workspace/astryx-workflows/components/StatusText';
+import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
 import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
@@ -29,9 +29,6 @@ export function taskWorkflow(id: number, name: string, schedule: string, tiles: 
   return {id, name, isDraft, schedule, inputs: tiles.filter(t => t.content.kind === 'input'), sendTo};
 }
 
-/** A task, shared data or someone else's workflow linked to this task, with its status. href opens it. */
-export type TaskLink = {key: string; title: string; kind: 'task' | 'shared' | 'colleague'; note: string; status: StatusKey | {tone: 'success' | 'info' | 'warning' | 'error' | 'neutral'; label: string}; href?: string};
-
 /** "Runs Dec 1, 08:00", "Finished Nov 9, 10:05": when the task runs, or when its run ended. */
 export function taskWhen(t: WorkTask): string {
   if (!t.at) return '';
@@ -41,15 +38,12 @@ export function taskWhen(t: WorkTask): string {
 
 /**
  * One task: the workflow it runs (pick or change it until the task has run), its input data (import a file
- * for this task only, in place of an input's usual source), and the tasks linked to it upstream and
- * downstream, each with its status. Opens in the side panel from Home, like every page there.
+ * for this task only, in place of an input's usual source) and who gets its output. Opens in the side panel
+ * from Home, like every page there.
  */
-export function TaskPage({task, workflows, downstream, runHref, onRename, onSetWorkflow, onImport, onExtraFiles, onChange, isInPanel, fullPageHref}: {
+export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onImport, onExtraFiles, onChange, isInPanel, fullPageHref}: {
   task: WorkTask;
   workflows: TaskWorkflow[];
-  /** Tasks and shared data this task's data comes from. Not shown on the page. */
-  upstream?: TaskLink[];
-  downstream: TaskLink[];
   /** The task's run on the board, when it has one. */
   runHref?: string;
   onRename: (title: string) => void;
@@ -112,28 +106,9 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
       text: dueText,
     },
   ];
-  // A workflow that uses this task's output has it once the task is done; until then it waits.
-  const usedByStatus: TaskLink['status'] = isDone ? 'ready' : {tone: 'info', label: 'Waiting for your data'};
   const summary = workflow
     ? `Runs ${workflow.name}${dataCount ? ' with data imported for this task' : ' on its usual data'}.`
     : 'Pick the workflow this task runs.';
-  const links = (rows: TaskLink[], empty: string) =>
-    rows.length ? (
-      <List hasDividers edge="bleed">
-        {rows.map(r => (
-          <ListItem
-            key={r.key}
-            label={<Text weight="medium">{r.title}</Text>}
-            description={<StatusText status={r.status} note={r.note} />}
-            href={r.href}
-            endContent={r.href ? <Icon icon={ChevronRight} color="secondary" /> : undefined}
-          />
-        ))}
-      </List>
-    ) : (
-      <Text type="supporting">{empty}</Text>
-    );
-
   return (
     <OverviewFrame crumbs={[{label: task.title}]} isInPanel={isInPanel} aside={<OverviewDetails items={details.map(({label, icon, value}) => ({label, icon, value}))} />}>
       <OverviewHeading
@@ -146,9 +121,7 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
           status: (typeof status === 'string' ? STATUSES[status].label : status),
           summary,
           details: details.map(d => ({label: d.label, value: d.text})),
-          sections: [
-            {title: 'Workflows that use this output', body: downstream.map(u => `- ${u.title} (${u.note}): ${isDone ? 'Ready' : 'Waiting for your data'}`).join('\n') || 'None'},
-          ],
+          sections: [],
         })} : undefined}
         summary={summary}
         actions={
@@ -331,9 +304,6 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
         )}
       </OverviewSection>
 
-      <OverviewSection title="Workflows that use this output" description="Whose workflow runs on this task’s output, and whether it has it yet.">
-        {links(downstream.map(d => ({...d, status: usedByStatus})), workflow ? 'No other workflow uses this task’s output.' : 'Pick a workflow to see who uses this task’s output.')}
-      </OverviewSection>
     </OverviewFrame>
   );
 }
