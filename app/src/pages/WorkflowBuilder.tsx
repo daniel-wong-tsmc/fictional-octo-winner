@@ -8,6 +8,7 @@ import '@xyflow/react/dist/style.css';
 import {Layout, LayoutContent, LayoutFooter, LayoutHeader, LayoutPanel} from '@astryxdesign/core/Layout';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {Heading, Text} from '@astryxdesign/core/Text';
+import {Link as TextLink} from '@astryxdesign/core/Link';
 import {Button} from '@astryxdesign/core/Button';
 import {Breadcrumbs, BreadcrumbItem} from '@astryxdesign/core/Breadcrumbs';
 import {Banner} from '@astryxdesign/core/Banner';
@@ -519,16 +520,26 @@ function PythonCode({code, isEdited, onSave}: {code: string; isEdited: boolean; 
 
 /**
  * The top of a side panel: the tile's kind (icon and name), its title, and an optional row below, such as a
- * status or a summary.
+ * status or a summary. With `stepHref` (a tile whose step has run) the title, with an up-right arrow after it,
+ * opens the step page: there is no separate Open step page button.
  */
-function TileHeading({icon, kind, title, children}: {icon: typeof Upload; kind: string; title: string; children?: ReactNode}) {
+function TileHeading({icon, kind, title, stepHref, children}: {icon: typeof Upload; kind: string; title: string; stepHref?: string; children?: ReactNode}) {
   return (
     <VStack gap={1}>
       <HStack gap={2} vAlign="center">
         <Icon icon={icon} size="sm" color="secondary" />
         <Text type="supporting" weight="medium">{kind}</Text>
       </HStack>
-      <Heading level={3}>{title}</Heading>
+      <Heading level={3}>
+        {stepHref ? (
+          <TextLink href={stepHref} type="inherit" color="inherit" tooltip="Open step page">
+            <HStack gap={1.5} vAlign="center" wrap="wrap">
+              {title}
+              <Icon icon={ArrowUpRight} size="sm" color="secondary" />
+            </HStack>
+          </TextLink>
+        ) : title}
+      </Heading>
       {children}
     </VStack>
   );
@@ -548,21 +559,6 @@ function SectionPanel({section, openHref, onOpen, onRemove}: {section: Section; 
         {openHref && <Button label="Open this workflow" icon={<Icon icon={ArrowUpRight} />} onClick={() => onOpen(openHref)} />}
         <Button label="Remove section" variant="ghost" icon={<Icon icon={Trash2} />} onClick={onRemove} />
       </HStack>
-    </VStack>
-  );
-}
-
-/**
- * Opens a step's page: everything about its latest run, where you approve, fix or run it again. Every LLM step
- * that has run has one. On an input, it opens the page of the step the input feeds and names that step.
- */
-function StepPageButton({ticketId, forStep}: {ticketId: number; forStep?: string}) {
-  return (
-    <VStack gap={1}>
-      <HStack>
-        <Button label="Open step page" icon={<Icon icon={ArrowUpRight} />} href={`#ticket-${ticketId}`} />
-      </HStack>
-      {forStep && <Text type="supporting">{`For the step this feeds: ${forStep}`}</Text>}
     </VStack>
   );
 }
@@ -589,12 +585,13 @@ function RunTilePanel({step, title, content, run}: {step: Step | null; title: st
   const status = run ? STATUSES[TILE_RUN_STATUS[run.status]] : null;
   return (
     <VStack gap={4}>
-      <TileHeading icon={info.icon} kind={info.label} title={title}>
+      {/* The title opens the step page: on an input, the page of the step it feeds, which the note names. */}
+      <TileHeading icon={info.icon} kind={info.label} title={title} stepHref={run?.ticketId !== undefined && TICKETS[run.ticketId] ? `#ticket-${run.ticketId}` : undefined}>
         {status && <StatusText status={status} />}
+        {step.kind === 'input' && run?.ticketId !== undefined && TICKETS[run.ticketId] && (
+          <Text type="supporting">{`Its step page is for the step it feeds: ${TICKETS[run.ticketId].step}`}</Text>
+        )}
       </TileHeading>
-      {run?.ticketId !== undefined && TICKETS[run.ticketId] && (
-        <StepPageButton ticketId={run.ticketId} forStep={step.kind === 'input' ? TICKETS[run.ticketId].step : undefined} />
-      )}
 
       {content && <TileDetails content={content} />}
       {!run && <Text type="supporting">This tile wasn’t part of this run.</Text>}
@@ -660,24 +657,12 @@ function StepPanel({tileId, step, title, content, stepTrial, sectionTitle, run, 
   const info = KIND_INFO[step.kind];
   return (
     <VStack gap={4}>
-      <TileHeading icon={info.icon} kind={info.label} title={title} />
+      <TileHeading icon={info.icon} kind={info.label} title={title} stepHref={run ? `#ticket-${run.ticketId}` : undefined} />
       {sectionTitle && (
         <Text type="supporting">{`A copy of a tile from ${sectionTitle}. Changes here change only this board, not the saved workflow.`}</Text>
       )}
       {stepTrial === 'failed' && (
         <Banner status="error" title={STATUSES.failed.label} description="Please run previous step." collapsible={false} />
-      )}
-
-      {run && (
-        <>
-          <VStack gap={1.5}>
-            <Text type="label">Last run</Text>
-            <StatusText status={{tone: run.tone, label: run.label}} note={run.ran} />
-            {step.kind === 'instructions' && <AgentDidList lines={run.summary} hasLabel={false} />}
-            <StepPageButton ticketId={run.ticketId} />
-          </VStack>
-          <Divider />
-        </>
       )}
 
       {trial && (
