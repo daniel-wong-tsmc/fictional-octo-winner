@@ -953,6 +953,17 @@ const flowTheme = {
 } as CSSProperties;
 
 /** Keeps every tile in view as tiles are added or removed, without shrinking text past readable. */
+/**
+ * The tile whose panel is open: a ring in the accent colour, the same one keyboard focus uses, plus the
+ * deepest shadow, so it's clear which tile you're editing. It goes on React Flow's own box around the tile.
+ */
+const SELECTED_TILE: CSSProperties = {
+  borderRadius: 'var(--radius-container)',
+  // Three times the focus ring and its gap, because the board is usually zoomed out to about half size.
+  outline: 'calc(var(--focus-outline-width) * 3) solid var(--color-accent)',
+  outlineOffset: 'calc(var(--focus-outline-width) * 2)',
+  boxShadow: 'var(--shadow-high)',
+};
 /** Above every tile and section, including a selected one. */
 const DRAWING_LINE_LAYER: CSSProperties = {zIndex: 2000};
 /** Fit the whole board on screen. minZoom is low enough for two workflows side by side on a laptop. */
@@ -1698,6 +1709,7 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
       const isUnchecked = !!result && n.step.kind === 'output' && !checked.includes(n.id);
       return {
         id: n.id, type: 'tile' as const, position: n.position, measured: n.measured, selected: n.id === selectedId, parentId: n.sectionId,
+        style: n.id === selectedId ? SELECTED_TILE : undefined,
         data: {step: n.step, canFeedOtherWorkflow: sections.length > 0, content: contents.get(n.id)!, trial: result, isLinked: isLinked(n, links), isUnchecked, onOpenTrial: openTrial, run: viewRun?.tiles[n.id], stepTrial: stepTrials[n.id], onRunStep: viewRun ? undefined : runStep},
       };
     });
