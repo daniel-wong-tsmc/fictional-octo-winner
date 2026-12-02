@@ -115,7 +115,6 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
         status={status}
         note={when && task.state !== 'notStarted' ? when : `Added ${shortDateTime(task.createdAt)}`}
         name={task.title}
-        nameHref={isInPanel ? fullPageHref : undefined}
         share={fullPageHref ? {href: fullPageHref, markdown: overviewMarkdown({
           name: task.title,
           status: (typeof status === 'string' ? STATUSES[status].label : status),
