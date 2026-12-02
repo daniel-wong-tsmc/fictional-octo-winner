@@ -165,10 +165,42 @@ const AT_RISK_FOLLOW_UPS: Record<string, Record<string, TileRunDetail>> = {
   },
 };
 
+// NA Target Adjustment's first run: every step finished, and Step 3 waits for YF C.'s approval.
+const NA_TARGET_ADJUSTMENT: Record<string, Record<string, TileRunDetail>> = {
+  'Week of Nov 16': {
+    'n1-in-0': {status: 'done', numbers: [['Rows read', '412'], ['Columns', '8'], ['Uploaded', 'Nov 18, 07:25']]},
+    n1: {
+      status: 'done',
+      numbers: [['Rows in', '412'], ['Gaps flagged', '4']],
+      did: ['Worked out the O-B and B-F gap for each customer, node and part number', 'Flagged 4 gaps over 500 units'],
+      output: {columns: ['Customer', 'Node', 'Part number', 'O-B gap', 'B-F gap'], rows: [['Customer A', 'N3', 'PN-30412', '+1,300', '-700'], ['Customer C', 'N7', 'PN-70933', '+1,100', '-200'], ['Customer E', 'N5', 'PN-51104', '+550', '-700']], total: '4 rows'},
+      ticketId: 11,
+    },
+    'n2-in-0': {status: 'done', numbers: [['Rows read', '96'], ['Columns', '5']]},
+    'n2-in-1': {status: 'done', numbers: [['Rows read', '120'], ['Columns', '5']]},
+    n2: {
+      status: 'done',
+      numbers: [['Gaps in', '4'], ['Constrained', '3']],
+      did: ['Matched each flagged gap to its CASD and MPS rows', 'Found capacity constraints on N3 and N5 in MPS'],
+      output: {columns: ['Customer', 'Node', 'Driver', 'Constrained'], rows: [['Customer A', 'N3', 'N3 capacity below plan in MPS', 'Yes'], ['Customer C', 'N7', 'CASD committed date 16 days late', 'No'], ['Customer B', 'N5', 'N5 capacity below plan in MPS', 'Yes']], total: '4 rows'},
+      ticketId: 12,
+    },
+    n3: {
+      status: 'review',
+      numbers: [['Pairs with a constraint', '3'], ['New targets', '3']],
+      did: ['Subtracted what each customer requires from the expected output', 'Halved the difference and set it as the new billing target'],
+      output: {columns: ['Customer', 'Node', 'New billing target'], rows: [['Customer A', 'N3', '-700'], ['Customer B', 'N5', '-300'], ['Customer E', 'N5', '-175']], total: '3 rows'},
+      ticketId: 13,
+    },
+    out: {status: 'waiting', numbers: [['Rows', '3']], problem: 'Needs approval from YF C. on Step 3 before it is sent to YH H.'},
+  },
+};
+
 export const RUN_DETAILS: Record<number, Record<string, Record<string, TileRunDetail>>> = {
   1: MONTHLY_SALES_CLOSE,
   2: WEEKLY_REVENUE_REPORT,
   4: AT_RISK_FOLLOW_UPS,
+  5: NA_TARGET_ADJUSTMENT,
 };
 
 /**

@@ -3,7 +3,7 @@ import type {WorkflowBoardItem} from '@workspace/astryx-workflows/components/Wor
 import {TICKETS, ticketCondition, type TicketCondition} from './data';
 export type {TicketCondition};
 import type {WorkTask} from './workTasks';
-import {stepPosition} from './workflow';
+import {PEOPLE, samePerson, stepPosition} from './workflow';
 import {shortDateTime} from './dates';
 import {NOT_SCHEDULED} from './schedule';
 import {personName, type SharedData} from './sharedData';
@@ -15,6 +15,8 @@ export type BoardWorkflow = {
   id: number; name: string; schedule: string; isDraft?: boolean;
   /** Names of the shared data (SHARED_DATA) its inputs read. */
   sharedInputs: string[];
+  /** Who approves its output, from its Output tile. Unset when it needs no approval. */
+  approver?: string;
 };
 
 /**
@@ -25,7 +27,7 @@ export type BoardWorkflow = {
  * tasks on one workflow are two cards. A task that needs approval reads its step from its step page, and an
  * approved one is Done.
  */
-export function boardItems(tasks: WorkTask[], approved: number[], workflows: BoardWorkflow[], shared: SharedData[]): WorkflowBoardItem[] {
+export function boardItems(tasks: WorkTask[], approved: number[], workflows: BoardWorkflow[], shared: SharedData[], viewer: string = PEOPLE[0]): WorkflowBoardItem[] {
   const byId = new Map(workflows.map(w => [w.id, w]));
   return [...tasks]
     .sort((a, b) => (a.at ?? a.createdAt).localeCompare(b.at ?? b.createdAt))
@@ -43,7 +45,9 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
       if (t.state === 'scheduled') return {...base, state: 'scheduled' as const, schedule: w?.schedule, at};
       if (t.state === 'notStarted') return w?.isDraft ? {...base, state: 'draft' as const, schedule: w.schedule === NOT_SCHEDULED ? undefined : w.schedule} : {...base, state: 'unscheduled' as const};
       if (t.state === 'done' || (t.ticketId !== undefined && approved.includes(t.ticketId))) return {...base, state: 'complete' as const, at};
-      if (t.state === 'needsApproval') return {...base, state: 'needsApproval' as const, ...steps, at};
+      // Waiting on someone else's approval: it stays in Needs attention, saying who it waits for.
+      const waitingFor = w?.approver && !samePerson(w.approver, viewer) ? personName(w.approver) : undefined;
+      if (t.state === 'needsApproval') return {...base, state: 'needsApproval' as const, ...steps, at, waitingFor};
       if (t.state === 'failed') return {...base, state: 'failed' as const, ...steps, at};
       const failedData = shared.find(d => w?.sharedInputs.includes(d.name) && d.lastRun.result === 'failed');
       return {...base, state: 'upstreamFailed' as const, owner: failedData ? personName(failedData.owner) : undefined, at};

@@ -230,7 +230,7 @@ function Workbook({
 /* ---------- Page ---------- */
 
 export function TicketPage({
-  id, code, handoffs, onApprove, onUndoApprove, isInPanel = false, fullPageHref,
+  id, code, handoffs, onApprove, onUndoApprove, canApprove = true, approver, isInPanel = false, fullPageHref,
 }: {
   id: number;
   /** The step's current code from its workflow's saved board, so code edited on the board shows here too. */
@@ -238,6 +238,10 @@ export function TicketPage({
   handoffs: Handoff[];
   onApprove: (id: number) => void;
   onUndoApprove: (id: number) => void;
+  /** Whether the person viewing approves this step's output. False when it waits for someone else (`approver`). */
+  canApprove?: boolean;
+  /** Who approves this step's output. */
+  approver?: string;
   /** Shown in Home's side panel, which has its own header: leaves out the breadcrumbs. */
   isInPanel?: boolean;
   /** This page's own address, for Copy link and Copy as Markdown. The title is never a link. */
@@ -353,7 +357,7 @@ export function TicketPage({
               tooltip={hasEdits ? 'The agent rewrites the code from your new instructions, then runs it' : 'Runs the same code on the latest inputs'}
               onClick={() => preview(hasEdits ? 'Updating and running' : 'Running steps')}
             />
-            {t.canApprove && !isApproved && (
+            {t.canApprove && canApprove && !isApproved && (
               <Button
                 label="Approve output"
                 variant="primary"
@@ -383,7 +387,7 @@ export function TicketPage({
             )}
           </>
         }
-        actionsNote={t.canApprove && !isApproved && destinations.length > 0 ? `Approving sends it to: ${destinations.join(', ')}` : undefined}
+        actionsNote={t.canApprove && !isApproved ? (canApprove ? (destinations.length > 0 ? `Approving sends it to: ${destinations.join(', ')}` : undefined) : `Waiting for ${approver ?? 'its approver'} to approve. It then goes to ${destinations.join(', ') || 'the next step'}.`) : undefined}
       />
 
             {t.banner && !isApproved && (

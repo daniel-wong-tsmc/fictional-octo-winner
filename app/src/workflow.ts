@@ -69,11 +69,15 @@ export const SCHEDULE_PRESETS: Schedule[] = [
   {repeat: 'weekly', days: ['Monday'], time: '08:00'},
   {repeat: 'daily', time: '07:00'},
 ];
-export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops', 'YH H.'];
+export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops', 'YH H.', 'YF C.'];
 /** First name of a PEOPLE entry ("Daniel (you)" gives "Daniel"). Defined here because sharedData.ts, which has personName, imports this file. */
 export const firstName = (person: string) => person.split(/[ ,(]/)[0];
 /** Your first name, as run details say it ("Approved by Daniel"). */
 export const YOU = firstName(PEOPLE[0]);
+/** Whether two names are the same person, by first name: "Daniel (you)" and "Daniel" are; "YF C." and "YH H." aren't. */
+export const samePerson = (a: string, b: string) => firstName(a).toLowerCase() === firstName(b).toLowerCase();
+/** Profiles the sidebar can switch between: you, and YF C., who approves NA Target Adjustment. */
+export const PROFILES = [PEOPLE[0], PEOPLE[4]];
 
 export const MONTHLY_SALES_CLOSE: Workflow = {
   id: 1,
@@ -296,19 +300,19 @@ export const AT_RISK_FOLLOW_UPS: Workflow = {
   ],
 };
 
-/** A draft that reviews North America billing targets against their gaps and proposes adjusted targets. */
+/**
+ * Reviews North America billing targets against their gaps and proposes adjusted targets. Its first run (week of
+ * Nov 16) finished and waits at Step 3 for YF C.'s approval; once approved, the targets go to YH H.
+ */
 export const NA_TARGET_ADJUSTMENT: Workflow = {
   id: 5,
   name: 'NA Target Adjustment',
-  description: 'Reviews North America billing targets against their gaps, finds why they happened, and proposes adjusted targets. A draft: it runs once you try it and turn it on.',
+  description: 'Reviews North America billing targets against their gaps, finds why they happened, and proposes adjusted targets for YF C. to approve.',
   context: 'This workflow reviews North America billing targets against their gaps, finds the reasons behind them, and proposes adjusted billing targets.',
-  createdAt: '2026-11-18T09:00',
+  createdAt: '2026-11-16T10:00',
   ...timing(SCHEDULE_PRESETS[1]),
-  nextRun: 'Not turned on yet',
-  nextRunAt: '',
-  isDraft: true,
-  approver: PEOPLE[0],
-  destinations: [],
+  approver: PEOPLE[4],
+  destinations: [PEOPLE[3]],
   outputFormat: 'Excel sheet',
   steps: [
     {
@@ -317,8 +321,9 @@ export const NA_TARGET_ADJUSTMENT: Workflow = {
       does: 'From the excel sheet, you need to help me identify the gaps. Primarily focus on O-B, B-F, etc. For the gaps that are flagged, help me drill down the customer/technology/part number.',
       inputs: [{source: 'Daily Monitor Tool.xlsx', reads: 'Daily Monitor', status: 'upload', name: 'Daily Monitor Tool'}],
       output: 'Flagged gaps',
-      status: 'draft',
+      status: 'done',
       trialResult: 'Gaps flagged by customer, technology and part number',
+      ticketId: 11,
     },
     {
       id: 'n2',
@@ -329,8 +334,9 @@ export const NA_TARGET_ADJUSTMENT: Workflow = {
         {source: 'MPS.xlsx', reads: 'MPS', status: 'upload', name: 'MPS'},
       ],
       output: 'Gap drivers',
-      status: 'draft',
+      status: 'done',
       trialResult: 'Drivers found for each flagged gap',
+      ticketId: 12,
     },
     {
       id: 'n3',
@@ -338,13 +344,16 @@ export const NA_TARGET_ADJUSTMENT: Workflow = {
       does: 'For [customer] [node], if there are constraints, then look at the total number that we are expecting in the output and subtract it by how much the customer requires. Divide that number in half and set this as the new billing target.',
       inputs: [],
       output: 'NA billing targets',
-      status: 'draft',
+      status: 'review',
       trialResult: 'Adjusted billing targets proposed',
+      ticketId: 13,
     },
   ],
   uses: [],
   shares: [],
-  runs: [],
+  runs: [
+    {period: 'Week of Nov 16', started: 'Nov 18, 07:30', result: 'review', detail: 'Step 3 of 3 needs approval from YF C.', finished: 'Nov 18, 07:52'},
+  ],
 };
 
 /** Workflows that come with the prototype, in sidebar order. Built workflows are numbered after these. */

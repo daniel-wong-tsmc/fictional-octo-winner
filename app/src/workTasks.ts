@@ -63,6 +63,9 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'fu-nov2', title: 'Follow-ups, week of Nov 2', workflowId: 4, origin: 'schedule', state: 'done', at: '2026-11-09T08:41', period: 'Week of Nov 2', imports: {}, feeds: [], createdAt: '2026-11-04T09:30'},
   {id: 'fu-nov9', title: 'Follow-ups, week of Nov 9', workflowId: 4, origin: 'schedule', state: 'upstreamFailed', at: '2026-11-16T08:00', period: 'Week of Nov 9', imports: {}, feeds: [], createdAt: '2026-11-09T08:41'},
   {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
+  // NA Target Adjustment (workflow 5): its first run waits at Step 3 for YF C.'s approval, not yours.
+  {id: 'na-nov16', title: 'NA targets, week of Nov 16', workflowId: 5, origin: 'schedule', state: 'needsApproval', at: '2026-11-18T07:52', period: 'Week of Nov 16', ticketId: 13, imports: {}, feeds: [], createdAt: '2026-11-16T10:00'},
+  {id: 'na-nov23', title: 'NA targets, week of Nov 23', workflowId: 5, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-18T07:52'},
   // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
   {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.

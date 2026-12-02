@@ -15,7 +15,7 @@ function greeting(): string {
 }
 
 /** Home: the agent box, then the board of workflow runs in four lanes. */
-export function HomePage({items, onNewTask}: {items: WorkflowBoardItem[]; onNewTask: () => void}) {
+export function HomePage({items, onNewTask}: {items: WorkflowBoardItem[]; onNewTask?: () => void}) {
   const [ask, setAsk] = useState('');
   // The prototype's today, the same one every schedule and next run counts from.
   const today = NOW.toLocaleDateString('en-US', {weekday: 'long', month: 'long', day: 'numeric'});
@@ -31,7 +31,7 @@ export function HomePage({items, onNewTask}: {items: WorkflowBoardItem[]; onNewT
               <Heading level={5} accessibilityLevel={1}>{greeting()}</Heading>
               <Text type="supporting">{today}</Text>
             </HStack>
-            <Button label="New task" variant="primary" icon={<Icon icon={Plus} />} onClick={onNewTask} />
+            {onNewTask && <Button label="New task" variant="primary" icon={<Icon icon={Plus} />} onClick={onNewTask} />}
           </HStack>
         </LayoutHeader>
       }

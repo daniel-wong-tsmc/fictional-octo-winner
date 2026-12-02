@@ -25,6 +25,8 @@ export type WorkflowBoardItem = {
   state: WorkflowBoardState;
   /** For a task made from shared data, and for one that didn't run because shared data failed: who owns the workflow that makes the data. */
   owner?: string;
+  /** For a step that needs approval from someone else: who. The card then says it waits for them. */
+  waitingFor?: string;
   /** The step the card is about, counting from 1, and how many steps the workflow has. */
   stepNumber?: number;
   stepCount?: number;
@@ -88,6 +90,7 @@ export function boardLine(item: WorkflowBoardItem): string {
   if (item.state === 'dataReady') return `From ${item.owner ?? 'someone'}`;
   if (item.state === 'dataFailed' || item.state === 'upstreamFailed') return upstreamFailedLine(item.owner ?? 'its owner');
   const s = STATE[item.state];
+  if (item.state === 'needsApproval' && item.waitingFor) return item.stepNumber && item.stepCount ? `Step ${item.stepNumber} of ${item.stepCount} waits for ${item.waitingFor}’s approval` : `Waits for ${item.waitingFor}’s approval`;
   if (item.stepNumber && item.stepCount) return `Step ${item.stepNumber} of ${item.stepCount} ${s.step}`;
   if (item.state === 'draft') return 'Draft, not turned on yet';
   if (item.state === 'unscheduled' && !item.workflow) return 'Pick a workflow to run it';

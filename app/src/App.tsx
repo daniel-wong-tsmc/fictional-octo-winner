@@ -1,5 +1,5 @@
 import {STATUSES} from '@workspace/astryx-workflows/components/StatusText';
-import {useEffect, useState, type ReactElement} from 'react';
+import {useEffect, useState, type ComponentProps, type ReactElement} from 'react';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {SideNav, SideNavHeading, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
 import {NavIcon} from '@astryxdesign/core/NavIcon';
@@ -7,7 +7,7 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {IconButton} from '@astryxdesign/core/IconButton';
 import {Text} from '@astryxdesign/core/Text';
 import {
-  Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
+  Check, Home as HomeIcon, Plus, RotateCcw, UserCircle, Workflow,
 } from 'lucide-react';
 import {TICKETS} from './data';
 import {TASK_LIST, type WorkTask} from './workTasks';
@@ -26,10 +26,12 @@ import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
 import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
-import {PREFILLED_WORKFLOWS, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
+import {PREFILLED_WORKFLOWS, PROFILES, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
 import {loadState, saveState, clearState} from './saved';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
+import {DropdownMenu} from '@astryxdesign/core/DropdownMenu';
+import {personName} from './sharedData';
 import {WorkflowBuilderPage, boardFromWorkflow, sharedInputsOf, toColumns, type LibraryItem, type SavedBoard} from './pages/WorkflowBuilder';
 
 function useHashRoute(): string {
@@ -92,6 +94,25 @@ export default function App() {
     saveState({tasks, approved, prefilled: prefilled.map(p => ({id: p.workflow.id, name: p.name, saved: p.saved})), built});
   }, [tasks, approved, prefilled, built]);
   const [isResetting, setIsResetting] = useState(false);
+  // Who is using the app: you, or another profile (YF C.) who only sees what waits for their approval.
+  const [profile, setProfile] = useState(() => {
+    try {
+      const v = window.localStorage.getItem('workspace-profile');
+      return v && PROFILES.includes(v) ? v : PROFILES[0];
+    } catch {
+      return PROFILES[0];
+    }
+  });
+  const switchProfile = (p: string) => {
+    setProfile(p);
+    try {
+      window.localStorage.setItem('workspace-profile', p);
+    } catch {
+      // Storage blocked: the switch lasts until a reload.
+    }
+    window.location.hash = 'home';
+  };
+  const isYou = profile === PROFILES[0];
   /** Back to the example data: drops everything this browser saved. */
   const resetData = () => {
     clearState();
@@ -182,11 +203,21 @@ export default function App() {
     ),
   );
 
-  // Home's board: every task, with each workflow's name, schedule and the shared data it reads.
+  /** Who approves a workflow's output, from its saved Output tile; undefined when it goes out without approval. */
+  const approverOf = (saved: SavedBoard) => {
+    const out = saved.board.find(n => n.step.kind === 'output');
+    return out?.step.kind === 'output' && out.step.needsOk ? out.step.approver.trim() || undefined : undefined;
+  };
+  // Home's board: every task, with each workflow's name, schedule, the shared data it reads and its approver.
   const boardWorkflows: BoardWorkflow[] = [
-    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved)})),
-    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard)})),
+    ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved), approver: approverOf(p.saved)})),
+    ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard), approver: approverOf(w.saved as SavedBoard)})),
   ];
+  /** Whether this profile approves the output of the workflow a step page belongs to. */
+  const approvesTicket = (ticketId: number) => {
+    const w = boardWorkflows.find(x => x.name === TICKETS[ticketId]?.workflow);
+    return samePerson(w?.approver ?? PROFILES[0], profile);
+  };
   // What a task page needs of each workflow: its name and its input tiles.
   const taskWorkflows: TaskWorkflow[] = [
     ...prefilled.map(p => taskWorkflow(p.workflow.id, p.name, scheduleOf(p).schedule, toColumns(p.saved.board, p.saved.links, p.saved.sections).flat(), p.workflow.isDraft)),
@@ -198,11 +229,21 @@ export default function App() {
     window.location.hash = `home?panel=task-${id}`;
   };
   // The Workflows page: every workflow with its status, schedule and when it was created.
-  const workflowRows: WorkflowListRow[] = [
+  const workflowRows: WorkflowListRow[] = !isYou ? [] : [
     ...prefilled.map(p => ({id: p.workflow.id, name: p.name, status: p.workflow.isDraft ? ('draft' as const) : ('on' as const), ...scheduleOf(p), createdAt: p.workflow.createdAt})),
     ...built.map(w => ({id: w.id, name: w.name, status: 'on' as const, schedule: w.schedule, nextRunAt: w.nextRunAt, createdAt: w.createdAt})),
   ];
-  const homeItems = boardItems(tasks, approved, boardWorkflows, SHARED_DATA);
+  // Another profile owns no workflows: its Home shows only steps that wait for its approval (and, once
+  // approved, are Done), each opening the step page where it approves.
+  const homeItems = isYou
+    ? boardItems(tasks, approved, boardWorkflows, SHARED_DATA)
+    : boardItems(
+        tasks.filter(t => {
+          const w = boardWorkflows.find(x => x.id === t.workflowId);
+          return t.ticketId !== undefined && !!w?.approver && samePerson(w.approver, profile) && (t.state === 'needsApproval' || t.state === 'done');
+        }),
+        approved, boardWorkflows, SHARED_DATA, profile,
+      ).map(item => ({...item, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}));
   const openCount = attentionCount(homeItems);
   const isHome = route === 'home';
 
@@ -252,6 +293,8 @@ export default function App() {
             code={ticketCode.get(tid)}
             handoffs={handoffs}
             onApprove={markApproved}
+            canApprove={approvesTicket(tid)}
+            approver={personName(boardWorkflows.find(x => x.name === TICKETS[tid]?.workflow)?.approver ?? PROFILES[0])}
             onUndoApprove={id => setApproved(prev => prev.filter(x => x !== id))}
             isInPanel={isInPanel} fullPageHref={`#${r}`}
           />
@@ -293,7 +336,20 @@ export default function App() {
           }
           footer={
             <SideNavSection title="Account" isHeaderHidden>
-              <SideNavItem label="Daniel" icon={UserCircle} />
+              <DropdownMenu
+                placement="above"
+                renderTrigger={props => <SideNavItem {...(props as unknown as Partial<ComponentProps<typeof SideNavItem>>)} label={personName(profile).replace(' (you)', '')} icon={UserCircle} />}
+                items={[{
+                  type: 'section',
+                  title: 'Switch profile',
+                  items: PROFILES.map(p => ({
+                    label: personName(p).replace(' (you)', ''),
+                    icon: UserCircle,
+                    endContent: p === profile ? <Icon icon={Check} size="sm" /> : undefined,
+                    onClick: () => switchProfile(p),
+                  })),
+                }]}
+              />
               <SideNavItem label="Reset example data" icon={RotateCcw} onClick={() => setIsResetting(true)} />
             </SideNavSection>
           }>
@@ -314,17 +370,20 @@ export default function App() {
             />
           </SideNavSection>
           {/* The lower part of the sidebar: past conversations with the agent, newest first. */}
-          <SideNavSection title="Chat history">
-            {CHATS.map(c => (
-              <SideNavItem
-                key={c.id}
-                label={c.title}
-                href={`#chat-${c.id}`}
-                isSelected={route === `chat-${c.id}`}
-                endContent={<Text type="supporting" hasTabularNumbers>{shortDate(c.updatedAt)}</Text>}
-              />
-            ))}
-          </SideNavSection>
+          {/* Chats are yours; another profile has none. */}
+          {isYou && (
+            <SideNavSection title="Chat history">
+              {CHATS.map(c => (
+                <SideNavItem
+                  key={c.id}
+                  label={c.title}
+                  href={`#chat-${c.id}`}
+                  isSelected={route === `chat-${c.id}`}
+                  endContent={<Text type="supporting" hasTabularNumbers>{shortDate(c.updatedAt)}</Text>}
+                />
+              ))}
+            </SideNavSection>
+          )}
           <AlertDialog
             isOpen={isResetting}
             onOpenChange={setIsResetting}
@@ -382,7 +441,7 @@ export default function App() {
         <ChatPage key={openChat.id} chat={openChat} />
       ) : (
         <>
-          <HomePage items={panelItems} onNewTask={addTask} />
+          <HomePage items={panelItems} onNewTask={isYou ? addTask : undefined} />
           <HomePanel route={panel ? panelRoute : null} title={panel?.title ?? ''} page={panel?.page} onClose={() => (window.location.hash = 'home')} />
         </>
       )}
