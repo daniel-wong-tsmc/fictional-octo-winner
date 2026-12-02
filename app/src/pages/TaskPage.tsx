@@ -11,13 +11,14 @@ import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowUpRight, CalendarCheck, ChevronRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
+import {ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES, type StatusKey} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
 import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
 import {SEND_SOURCE} from './WorkflowBuilder';
+import {personName, sharedById, sharedFrom, sharedHref} from '../sharedData';
 
 /** A workflow a task can run, with its input tiles, as the task page needs it. */
 export type TaskWorkflow = {id: number; name: string; isDraft?: boolean; schedule: string; inputs: {id: string; content: WorkflowTileContent}[]; sendTo: string[]};
@@ -64,6 +65,24 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
 }) {
   const toast = useToast();
   const [picking, setPicking] = useState<string | null>(null);
+  // A task made from shared data: that data is its first input, whatever workflow it runs.
+  const shared = task.sharedDataId ? sharedById(task.sharedDataId) : undefined;
+  const sharedRow = shared && (
+    <ListItem
+      key="shared"
+      align="first-line"
+      startContent={<Icon icon={Inbox} color="secondary" />}
+      label={<Text weight="medium">{shared.name}</Text>}
+      description={
+        <StatusText
+          status={shared.lastRun.result === 'ready' ? 'ready' : 'failed'}
+          note={shared.lastRun.result === 'ready' ? `${sharedFrom(shared)}, shared ${shortDateTime(shared.lastRun.at)}` : `Please ask ${personName(shared.owner)} to check ${shared.workflow}.`}
+        />
+      }
+      href={sharedHref(shared)}
+      endContent={<Icon icon={ChevronRight} color="secondary" />}
+    />
+  );
   const workflow = workflows.find(w => w.id === task.workflowId) ?? null;
   const locked = hasRun(task);
   const extra = task.extraFiles ?? [];
@@ -151,7 +170,7 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
 
       <OverviewSection title="Workflow" description={locked ? 'Locked: this task has run, and its runs, step pages and outputs belong to this workflow.' : 'The workflow this task runs. You can change it until the task runs.'}>
         <VStack gap={3}>
-          {task.origin === 'manual' && !locked && <TextInput label="Task name" value={task.title} onChange={onRename} />}
+          {task.origin !== 'schedule' && !locked && <TextInput label="Task name" value={task.title} onChange={onRename} />}
           <Selector
             label="Workflow"
             placeholder="Pick a workflow"
@@ -167,6 +186,7 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
         {workflow ? (
           <VStack gap={3}>
           <List hasDividers edge="bleed">
+            {sharedRow}
             {workflow.inputs.map(input => {
               const {title, details: d} = tileText(input.content);
               const imported = task.imports[input.id];
@@ -242,11 +262,14 @@ export function TaskPage({task, workflows, downstream, runHref, onRename, onSetW
           ))}
           </VStack>
         ) : (
-          <EmptyState isCompact title="No workflow yet" description="Pick a workflow above to see its inputs." />
+          <VStack gap={3}>
+            {sharedRow && <List hasDividers edge="bleed">{sharedRow}</List>}
+            <EmptyState isCompact title="No workflow yet" description={shared ? 'Pick a workflow above to run on this data and see its other inputs.' : 'Pick a workflow above to see its inputs.'} />
+          </VStack>
         )}
       </OverviewSection>
 
-      <OverviewSection title="Sends to" description="Follows its workflow’s Handoff, so a change there reaches this task too. Change who gets this task’s output here; the workflow and its other tasks don’t change.">
+      <OverviewSection title="Sends to" description="Follows its workflow’s Output, so a change there reaches this task too. Change who gets this task’s output here; the workflow and its other tasks don’t change.">
         {workflow ? (
           <VStack gap={3}>
             {usual.length || added.length ? (

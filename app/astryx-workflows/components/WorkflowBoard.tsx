@@ -13,20 +13,20 @@ import {CalendarClock, CircleAlert, CircleCheck, Clock, Inbox, Workflow as Workf
 export type WorkflowBoardState = 'scheduled' | 'unscheduled' | 'draft' | 'dataReady' | 'dataFailed' | 'upstreamFailed' | 'failed' | 'needsApproval' | 'missingData' | 'complete';
 
 /**
- * One card on the board: a workflow's next run, data someone else's workflow handed you, or a run that needs
- * you or has finished.
+ * One card on the board, always a task: one run of a workflow, waiting to run, made from data someone shared
+ * with you, needing you, or finished. Every card shows the same lines: title, workflow, what's happening, when.
  */
 export type WorkflowBoardItem = {
   id: string;
-  /** For a task: its name, shown as the card's title with its workflow under it. */
-  title?: string;
-  /** Name of the workflow. For shared data, the other person's workflow that made it. Empty for a task with no workflow yet. */
+  /** The task's name, shown as the card's title with its workflow under it. */
+  title: string;
+  /** Name of the workflow the task runs. Empty for a task with no workflow yet. */
   workflow: string;
   state: WorkflowBoardState;
-  /** For shared data: what the other workflow hands you, shown as the card's title. */
-  data?: string;
-  /** For shared data, and for your workflow that didn't run because shared data failed: who owns the workflow that makes it. */
+  /** For a task made from shared data, and for one that didn't run because shared data failed: who owns the workflow that makes the data. */
   owner?: string;
+  /** For a task made from shared data: the other person's workflow that made it. */
+  sharedWorkflow?: string;
   /** The step the card is about, counting from 1, and how many steps the workflow has. */
   stepNumber?: number;
   stepCount?: number;
@@ -51,7 +51,7 @@ const STATE: Record<WorkflowBoardState, {dot: 'info' | 'success' | 'warning' | '
   scheduled: {dot: STATUSES.neverRun.tone, step: '', when: 'Next run'},
   unscheduled: {dot: STATUSES.neverRun.tone, step: '', when: NOT_SCHEDULED},
   draft: {dot: STATUSES.draft.tone, step: '', when: NOT_SCHEDULED},
-  dataReady: {dot: STATUSES.ready.tone, step: '', when: STATUSES.ready.label},
+  dataReady: {dot: STATUSES.ready.tone, step: '', when: 'Shared'},
   dataFailed: {dot: STATUSES.failed.tone, step: '', when: STATUSES.failed.label},
   upstreamFailed: {dot: STATUSES.failed.tone, step: '', when: STATUSES.failed.label},
   failed: {dot: STATUSES.failed.tone, step: 'failed', when: STATUSES.failed.label},
@@ -61,8 +61,9 @@ const STATE: Record<WorkflowBoardState, {dot: 'info' | 'success' | 'warning' | '
 };
 
 /**
- * The lanes, left to right. To-run holds two groups. New data ready for use holds what other people's workflows
- * hand you that none of your workflows reads yet, including a failed run. Needs attention holds everything that
+ * The lanes, left to right. To-run holds two groups. New data ready for use holds tasks made from data other
+ * people's workflows share with you that none of your workflows reads yet; if their workflow failed, the task
+ * moves to Needs attention. Needs attention holds everything that
  * needs you, including your workflow that didn't run because the data it reads failed.
  */
 const LANES: {title: string; icon: typeof Clock; empty: string; groups: {title?: string; states: WorkflowBoardState[]}[]}[] = [
@@ -75,8 +76,8 @@ const LANES: {title: string; icon: typeof Clock; empty: string; groups: {title?:
       {title: 'Unscheduled', states: ['unscheduled', 'draft']},
     ],
   },
-  {title: 'New data ready for use', icon: Inbox, empty: 'No new data has been shared with you.', groups: [{states: ['dataReady', 'dataFailed']}]},
-  {title: 'Needs attention', icon: CircleAlert, empty: 'Nothing needs you right now.', groups: [{states: ['failed', 'upstreamFailed', 'needsApproval', 'missingData']}]},
+  {title: 'New data ready for use', icon: Inbox, empty: 'No new data has been shared with you.', groups: [{states: ['dataReady']}]},
+  {title: 'Needs attention', icon: CircleAlert, empty: 'Nothing needs you right now.', groups: [{states: ['failed', 'upstreamFailed', 'dataFailed', 'needsApproval', 'missingData']}]},
   {title: 'Done', icon: CircleCheck, empty: 'Finished runs show here.', groups: [{states: ['complete']}]},
 ];
 
@@ -86,12 +87,12 @@ export const upstreamFailedLine = (owner: string) => `Previous workflow failed t
 /** "Step 3 of 3 needs approval", the schedule for a scheduled run, or where shared data comes from. */
 export function boardLine(item: WorkflowBoardItem): string {
   if (item.state === 'scheduled') return item.schedule ?? '';
-  if (item.state === 'dataReady') return `From ${item.owner ?? 'someone'}’s ${item.workflow}`;
+  if (item.state === 'dataReady') return `From ${item.owner ?? 'someone'}’s ${item.sharedWorkflow ?? 'workflow'}`;
   if (item.state === 'dataFailed' || item.state === 'upstreamFailed') return upstreamFailedLine(item.owner ?? 'its owner');
   const s = STATE[item.state];
   if (item.stepNumber && item.stepCount) return `Step ${item.stepNumber} of ${item.stepCount} ${s.step}`;
   if (item.state === 'draft') return 'Draft, not turned on yet';
-  if (item.state === 'unscheduled' && item.title && !item.workflow) return 'Pick a workflow to run it';
+  if (item.state === 'unscheduled' && !item.workflow) return 'Pick a workflow to run it';
   return item.state === 'unscheduled' ? RUNS_WHEN_STARTED : item.state === 'complete' ? 'Ran completely' : s.step;
 }
 
@@ -107,14 +108,12 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
     <VStack gap={1.5}>
       <HStack gap={1.5} vAlign="center">
         <StatusDot variant={STATE[item.state].dot} label={boardLine(item)} />
-        <Text weight="medium">{item.title ?? item.data ?? item.workflow}</Text>
+        <Text weight="medium">{item.title}</Text>
       </HStack>
-      {item.title !== undefined && (
-        <HStack gap={1} vAlign="center">
-          <Icon icon={WorkflowIcon} size="xsm" color="secondary" />
-          <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
-        </HStack>
-      )}
+      <HStack gap={1} vAlign="center">
+        <Icon icon={WorkflowIcon} size="xsm" color="secondary" />
+        <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
+      </HStack>
       <Text type="supporting">{boardLine(item)}</Text>
       <HStack gap={1} vAlign="center">
         <Icon icon={Clock} size="xsm" color="secondary" />
@@ -123,7 +122,7 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
     </VStack>
   );
   return item.href ? (
-    <ClickableCard label={`${item.title ?? item.data ?? item.workflow}: ${boardLine(item)}`} href={item.href} padding={3} width="100%">
+    <ClickableCard label={`${item.title}: ${boardLine(item)}`} href={item.href} padding={3} width="100%">
       {body}
     </ClickableCard>
   ) : (
@@ -134,7 +133,7 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
 }
 
 /**
- * Home's board of workflow runs in four lanes: To-run (Scheduled and Unscheduled), New data ready for use, Needs attention
+ * Home's board of tasks in four lanes: To-run (Scheduled and Unscheduled), New data ready for use, Needs attention
  * and Done. Each card is placed and worded from its state, so runs from any workflow look the same. Lanes sit
  * side by side and stack on narrow screens.
  */

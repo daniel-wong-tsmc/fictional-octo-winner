@@ -110,7 +110,7 @@ function blankStep(kind: StepKind, n: number): Step {
 function isReady(s: Step): boolean {
   if (s.kind === 'input') return s.source === 'upload' ? !!s.fileName : s.source ? !!s.app && !!s.resource : false;
   if (s.kind === 'instructions') return !!s.text.trim();
-  return !!s.name.trim();
+  return !!s.name.trim() && (!s.needsOk || !!s.approver.trim());
 }
 
 /* ---------- Trial run (prefilled) ---------- */
@@ -538,7 +538,7 @@ function SectionPanel({section, openHref, onOpen, onRemove}: {section: Section; 
         <Text type="supporting">{section.summary}</Text>
       </TileHeading>
       <Text type="supporting">
-        Drag the section to move everything in it. Draw a line from its Handoff into an LLM step of this workflow to use its result.
+        Drag the section to move everything in it. Draw a line from its Output into an LLM step of this workflow to use its result.
       </Text>
       <HStack gap={2} wrap="wrap">
         {openHref && <Button label="Open this workflow" icon={<Icon icon={ArrowUpRight} />} onClick={() => onOpen(openHref)} />}
@@ -743,7 +743,7 @@ function StepPanel({tileId, step, title, content, stepTrial, sectionTitle, run, 
           <Divider />
           <Text type="label">Who gets it</Text>
           <Switch label="Needs approval before it’s sent" value={step.needsOk} onChange={needsOk => onChange({...step, needsOk})} />
-          {step.needsOk && <Selector label="Approver" options={PEOPLE} value={step.approver} onChange={approver => onChange({...step, approver})} />}
+          {step.needsOk && <TextInput label="Approver" description="Type a person’s name or email." placeholder="Name or email" value={step.approver} onChange={approver => onChange({...step, approver})} />}
           <Tokenizer
             label="Sends to"
             description="Type a person’s name or email, then press Enter."
@@ -899,7 +899,7 @@ function linkProblem(board: BoardNode[], links: Link[], source: string | null, t
   if (!from || !to || from.id === to.id) return 'Pick two different tiles.';
   // A Handoff ends its workflow. Its only line out goes into a step of another workflow on the board.
   if (from.step.kind === 'output' && !(to.step.kind === 'instructions' && from.sectionId !== to.sectionId)) {
-    return 'A Handoff only connects into an LLM step of another workflow.';
+    return 'An Output only connects into an LLM step of another workflow.';
   }
   if (to.step.kind === 'input') return 'Inputs are the first stage. Nothing goes into them.';
   if (from.step.kind === 'input' && to.step.kind === 'output') return 'Data needs an LLM step before it’s passed on.';
@@ -970,7 +970,7 @@ function placeFor(board: BoardNode[], kind: StepKind, fromId?: string): {x: numb
 function boardSummary(saved: SavedBoard): string {
   const n = (k: StepKind) => saved.board.filter(b => b.step.kind === k).length;
   const plural = (c: number, one: string, many: string) => `${c} ${c === 1 ? one : many}`;
-  return `${plural(n('input'), 'input', 'inputs')}, ${plural(n('instructions'), 'LLM step', 'LLM steps')}, ${plural(n('output'), 'handoff', 'handoffs')}`;
+  return `${plural(n('input'), 'input', 'inputs')}, ${plural(n('instructions'), 'LLM step', 'LLM steps')}, ${plural(n('output'), 'output', 'outputs')}`;
 }
 
 /**
@@ -1541,7 +1541,7 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
     : !count('instructions')
       ? 'Next: drag an LLM tile from the toolbar.'
       : !count('output')
-        ? 'Next: drag a Handoff node from the toolbar, or click it there to add one after the last LLM step.'
+        ? 'Next: drag an Output node from the toolbar, or click it there to add one after the last LLM step.'
         : !allLinked
           ? 'Connect the tiles marked Not connected: drag from the dot on a tile’s right edge to the next tile. Click a line to delete it.'
           : 'Finish the tiles marked Needs setup.';
@@ -1837,7 +1837,7 @@ function Builder({editing, selectTile, startData, viewRun, library, onTurnOn}: B
               description={
                 allChecked
                   ? 'You checked the output. Nothing was sent. If it looks right, turn it on.'
-                  : 'Nothing was sent. Click “See output” on the Handoff tile and check it before you turn this on.'
+                  : 'Nothing was sent. Click “See output” on the Output tile and check it before you turn this on.'
               }
               collapsible={false}
             />

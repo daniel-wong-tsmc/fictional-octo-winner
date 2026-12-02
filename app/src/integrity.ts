@@ -152,7 +152,9 @@ export function dataProblems(): string[] {
     if (taskIds.has(t.id)) problems.push(`Task ${t.id} is listed twice.`);
     taskIds.add(t.id);
     const w = PREFILLED_WORKFLOWS.find(x => x.id === t.workflowId);
-    if (t.workflowId === null && (hasRun(t) || t.origin !== 'manual')) problems.push(`Task ${t.id}: only a task someone added and hasn't run can be without a workflow.`);
+    if (t.workflowId === null && (hasRun(t) || t.origin === 'schedule')) problems.push(`Task ${t.id}: only a task someone added or made from shared data, and not run, can be without a workflow.`);
+    if ((t.origin === 'shared') !== (t.sharedDataId !== undefined)) problems.push(`Task ${t.id}: only a task made from shared data names shared data, and it must.`);
+    if (t.sharedDataId !== undefined && !SHARED_DATA.some(d => d.id === t.sharedDataId)) problems.push(`Task ${t.id}: shared data ${t.sharedDataId} doesn't exist.`);
     if (t.workflowId !== null && !w) problems.push(`Task ${t.id}: workflow ${t.workflowId} doesn't exist.`);
     if (t.ticketId !== undefined && (!TICKETS[t.ticketId] || TICKETS[t.ticketId].workflow !== w?.name)) problems.push(`Task ${t.id}: step page ${t.ticketId} isn't a step of its workflow.`);
     if (hasRun(t) && w && !w.runs.some(r => r.period === t.period)) problems.push(`Task ${t.id}: ${w.name} has no run "${t.period}".`);

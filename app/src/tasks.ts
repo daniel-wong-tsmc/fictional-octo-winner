@@ -6,7 +6,7 @@ import type {WorkTask} from './workTasks';
 import {stepPosition} from './workflow';
 import {shortDateTime} from './dates';
 import {NOT_SCHEDULED} from './schedule';
-import {personName, sharedHref, type SharedData} from './sharedData';
+import {personName, type SharedData} from './sharedData';
 
 export {shortDateTime};
 
@@ -18,15 +18,16 @@ export type BoardWorkflow = {
 };
 
 /**
- * Everything on Home's board, from data only: every task (one run of a workflow on its own data, src/workTasks.ts)
- * in the lane its state puts it in, and data other people's workflows hand you that none of your workflows
- * reads yet (New data ready for use, or a failed run). Each task card opens the task (#task-<id>); its title is
- * the task and its workflow sits under it, so two tasks on one workflow are two cards. A task that needs
- * approval reads its step from its step page, and an approved one is Done.
+ * Everything on Home's board, from tasks only: every task (one run of a workflow on its own data,
+ * src/workTasks.ts) in the lane its state puts it in. A task made from data someone shared with you
+ * (origin 'shared') sits in New data ready for use until it runs, or in Needs attention when their workflow
+ * failed. Each card opens the task (#task-<id>); its title is the task and its workflow sits under it, so two
+ * tasks on one workflow are two cards. A task that needs approval reads its step from its step page, and an
+ * approved one is Done.
  */
 export function boardItems(tasks: WorkTask[], approved: number[], workflows: BoardWorkflow[], shared: SharedData[]): WorkflowBoardItem[] {
   const byId = new Map(workflows.map(w => [w.id, w]));
-  const fromTasks: WorkflowBoardItem[] = [...tasks]
+  return [...tasks]
     .sort((a, b) => (a.at ?? a.createdAt).localeCompare(b.at ?? b.createdAt))
     .map(t => {
       const w = t.workflowId === null ? undefined : byId.get(t.workflowId);
@@ -34,6 +35,11 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
       const step = t.ticketId !== undefined && TICKETS[t.ticketId] ? stepPosition(TICKETS[t.ticketId].workflow, TICKETS[t.ticketId].step) : null;
       const steps = step ? {stepNumber: step.number, stepCount: step.count} : {};
       const at = t.at ? shortDateTime(t.at) : undefined;
+      const fromData = t.sharedDataId ? shared.find(d => d.id === t.sharedDataId) : undefined;
+      if (fromData && t.state === 'notStarted') {
+        const source = {owner: personName(fromData.owner), sharedWorkflow: fromData.workflow, at: shortDateTime(fromData.lastRun.at)};
+        return {...base, ...source, state: fromData.lastRun.result === 'ready' ? 'dataReady' as const : 'dataFailed' as const};
+      }
       if (t.state === 'scheduled') return {...base, state: 'scheduled' as const, schedule: w?.schedule, at};
       if (t.state === 'notStarted') return w?.isDraft ? {...base, state: 'draft' as const, schedule: w.schedule === NOT_SCHEDULED ? undefined : w.schedule} : {...base, state: 'unscheduled' as const};
       if (t.state === 'done' || (t.ticketId !== undefined && approved.includes(t.ticketId))) return {...base, state: 'complete' as const, at};
@@ -42,17 +48,6 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
       const failedData = shared.find(d => w?.sharedInputs.includes(d.name) && d.lastRun.result === 'failed');
       return {...base, state: 'upstreamFailed' as const, owner: failedData ? personName(failedData.owner) : undefined, at};
     });
-  const read = new Set(workflows.flatMap(w => w.sharedInputs));
-  const data: WorkflowBoardItem[] = shared.filter(d => !read.has(d.name)).map(d => ({
-    id: `data-${d.id}`,
-    workflow: d.workflow,
-    data: d.name,
-    owner: personName(d.owner),
-    state: d.lastRun.result === 'ready' ? 'dataReady' : 'dataFailed',
-    at: shortDateTime(d.lastRun.at),
-    href: sharedHref(d),
-  }));
-  return [...fromTasks, ...data];
 }
 
 /** How many cards are in Needs attention: the number Home shows in the sidebar. */

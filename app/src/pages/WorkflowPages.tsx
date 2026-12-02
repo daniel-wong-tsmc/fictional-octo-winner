@@ -78,7 +78,7 @@ export function BuiltWorkflowPage({workflow: w, onDelete, isInPanel, fullPageHre
   return (
     <WorkflowOverview
       name={w.name}
-      summary={`${plural(count('input'), 'input', 'inputs')}, ${plural(count('step'), 'LLM step', 'LLM steps')}, ${plural(count('output'), 'handoff', 'handoffs')}. Turned on ${w.createdOn}.`}
+      summary={`${plural(count('input'), 'input', 'inputs')}, ${plural(count('step'), 'LLM step', 'LLM steps')}, ${plural(count('output'), 'output', 'outputs')}. Turned on ${w.createdOn}.`}
       schedule={w.schedule}
       nextRun={w.nextRunAt ? w.nextRun : undefined}
       {...handoffDetails(stages)}

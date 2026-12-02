@@ -17,8 +17,13 @@ export type WorkTask = {
   title: string;
   /** The workflow it runs. Null until someone picks one. It can change only before the task has run. */
   workflowId: number | null;
-  /** schedule: made by its workflow's schedule. manual: added by someone. */
-  origin: 'schedule' | 'manual';
+  /**
+   * schedule: made by its workflow's schedule. manual: added by someone. shared: made when someone else's
+   * workflow shares new data with you that none of your workflows reads yet (`sharedDataId`).
+   */
+  origin: 'schedule' | 'manual' | 'shared';
+  /** For a task made from shared data: which shared data (SHARED_DATA id) it is about. Its first input. */
+  sharedDataId?: string;
   state: TaskState;
   /** When it runs (scheduled), or when its run finished, failed or asked for approval, as an ISO date and time. */
   at?: string;
@@ -60,8 +65,9 @@ export const TASK_LIST: WorkTask[] = [
   {id: 'fu-nov16', title: 'Follow-ups, week of Nov 16', workflowId: 4, origin: 'schedule', state: 'scheduled', at: '2026-11-23T08:00', imports: {}, feeds: [], createdAt: '2026-11-16T08:00'},
   // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
   {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
-  // Added without a workflow yet: Priya's new Q4 targets arrived, and someone needs to choose what checks them.
-  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'manual', state: 'notStarted', imports: {}, due: '2026-11-27', feeds: [], createdAt: '2026-11-17T09:45'},
+  // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
+  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'shared', sharedDataId: 'd-targets', state: 'notStarted', imports: {}, due: '2026-11-27', feeds: [], createdAt: '2026-11-17T09:30'},
+  {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},
 ];
 
 /** A task's state in the shared status words. A task that couldn't run is Failed, like its run. */

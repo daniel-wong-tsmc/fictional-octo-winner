@@ -179,7 +179,7 @@ export const RUN_DETAILS: Record<number, Record<string, Record<string, TileRunDe
 export function failureKind(tiles: Record<string, TileRunDetail>): string | undefined {
   const first = firstFailedTile(tiles);
   if (!first) return undefined;
-  return first.includes('-in-') ? 'Data input error' : first === 'out' ? 'Handoff error' : 'LLM processing error';
+  return first.includes('-in-') ? 'Data input error' : first === 'out' ? 'Output error' : 'LLM processing error';
 }
 
 /**

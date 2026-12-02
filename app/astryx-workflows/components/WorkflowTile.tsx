@@ -20,7 +20,7 @@ export type WorkflowTileTone = 'success' | 'info' | 'warning' | 'error' | 'neutr
 export const WORKFLOW_TILE_KINDS: Record<WorkflowTileKind, {label: string; icon: typeof Send; hint: string}> = {
   input: {label: 'Input', icon: Database, hint: 'Excel upload, an app through MCP, or data shared with you'},
   step: {label: 'LLM', icon: WandSparkles, hint: 'Tell the AI what to do with the data'},
-  output: {label: 'Handoff', icon: Send, hint: 'Who gets the result, and who approves it'},
+  output: {label: 'Output', icon: Send, hint: 'Who gets the result, and who approves it'},
 };
 
 /** How an input gets its data. */
