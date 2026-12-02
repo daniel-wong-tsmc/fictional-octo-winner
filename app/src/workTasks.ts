@@ -66,7 +66,7 @@ export const TASK_LIST: WorkTask[] = [
   // Customer churn list (workflow 3) is a draft: its task waits until it's turned on.
   {id: 'churn-pilot', title: 'Churn list pilot', workflowId: 3, origin: 'manual', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T11:30'},
   // Made from data shared with you that none of your workflows reads yet: pick the workflow that uses it.
-  {id: 'q4-targets-check', title: 'Check the new Q4 targets', workflowId: null, origin: 'shared', sharedDataId: 'd-targets', state: 'notStarted', imports: {}, due: '2026-11-27', feeds: [], createdAt: '2026-11-17T09:30'},
+  {id: 'na-target-adjustment', title: 'NA Target adjustment', workflowId: null, origin: 'shared', sharedDataId: 'd-na-monitor', state: 'notStarted', imports: {}, due: '2026-11-20', feeds: [], createdAt: '2026-11-18T07:20'},
   {id: 'pipeline-review', title: 'Review the open pipeline by region', workflowId: null, origin: 'shared', sharedDataId: 'd-pipeline', state: 'notStarted', imports: {}, feeds: [], createdAt: '2026-11-16T07:15'},
 ];
 

@@ -25,8 +25,6 @@ export type WorkflowBoardItem = {
   state: WorkflowBoardState;
   /** For a task made from shared data, and for one that didn't run because shared data failed: who owns the workflow that makes the data. */
   owner?: string;
-  /** For a task made from shared data: the other person's workflow that made it. */
-  sharedWorkflow?: string;
   /** The step the card is about, counting from 1, and how many steps the workflow has. */
   stepNumber?: number;
   stepCount?: number;
@@ -87,7 +85,7 @@ export const upstreamFailedLine = (owner: string) => `Previous workflow failed t
 /** "Step 3 of 3 needs approval", the schedule for a scheduled run, or where shared data comes from. */
 export function boardLine(item: WorkflowBoardItem): string {
   if (item.state === 'scheduled') return item.schedule ?? '';
-  if (item.state === 'dataReady') return `From ${item.owner ?? 'someone'}’s ${item.sharedWorkflow ?? 'workflow'}`;
+  if (item.state === 'dataReady') return `From ${item.owner ?? 'someone'}`;
   if (item.state === 'dataFailed' || item.state === 'upstreamFailed') return upstreamFailedLine(item.owner ?? 'its owner');
   const s = STATE[item.state];
   if (item.stepNumber && item.stepCount) return `Step ${item.stepNumber} of ${item.stepCount} ${s.step}`;
@@ -110,10 +108,13 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
         <StatusDot variant={STATE[item.state].dot} label={boardLine(item)} />
         <Text weight="medium">{item.title}</Text>
       </HStack>
-      <HStack gap={1} vAlign="center">
-        <Icon icon={WorkflowIcon} size="xsm" color="secondary" />
-        <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
-      </HStack>
+      {/* A task made from new data shows its sender and when it came; its workflow shows only once one is picked. */}
+      {(item.state !== 'dataReady' || item.workflow) && (
+        <HStack gap={1} vAlign="center">
+          <Icon icon={WorkflowIcon} size="xsm" color="secondary" />
+          <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
+        </HStack>
+      )}
       <Text type="supporting">{boardLine(item)}</Text>
       <HStack gap={1} vAlign="center">
         <Icon icon={Clock} size="xsm" color="secondary" />

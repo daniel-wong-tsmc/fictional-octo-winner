@@ -7,7 +7,11 @@ export type SourceStatus = 'connected' | 'needsConnection' | 'handoff' | 'shared
 export type StepRunStatus = 'done' | 'review' | 'waiting' | 'stopped' | 'draft';
 
 /** Where a step's data comes from: the file, app or workflow (source), and what it reads there. */
-export type StepInput = {source: string; reads: string; status: SourceStatus};
+export type StepInput = {
+  source: string; reads: string; status: SourceStatus;
+  /** The name shown on the input's tile, when it should read differently from the file or data name. */
+  name?: string;
+};
 
 export type WorkflowStep = {
   id: string;
@@ -65,7 +69,7 @@ export const SCHEDULE_PRESETS: Schedule[] = [
   {repeat: 'weekly', days: ['Monday'], time: '08:00'},
   {repeat: 'daily', time: '07:00'},
 ];
-export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops'];
+export const PEOPLE = ['Daniel (you)', 'Priya Shah, Finance lead', 'Marco Ruiz, Sales ops', 'YH H.'];
 /** First name of a PEOPLE entry ("Daniel (you)" gives "Daniel"). Defined here because sharedData.ts, which has personName, imports this file. */
 export const firstName = (person: string) => person.split(/[ ,(]/)[0];
 /** Your first name, as run details say it ("Approved by Daniel"). */
@@ -292,8 +296,59 @@ export const AT_RISK_FOLLOW_UPS: Workflow = {
   ],
 };
 
+/** A draft that reviews North America billing targets against their gaps and proposes adjusted targets. */
+export const NA_TARGET_ADJUSTMENT: Workflow = {
+  id: 5,
+  name: 'NA Target Adjustment',
+  description: 'Reviews North America billing targets against their gaps, finds why they happened, and proposes adjusted targets. A draft: it runs once you try it and turn it on.',
+  context: 'This workflow reviews North America billing targets against their gaps, finds the reasons behind them, and proposes adjusted billing targets.',
+  createdAt: '2026-11-18T09:00',
+  ...timing(SCHEDULE_PRESETS[1]),
+  nextRun: 'Not turned on yet',
+  nextRunAt: '',
+  isDraft: true,
+  approver: PEOPLE[0],
+  destinations: [],
+  outputFormat: 'Excel sheet',
+  steps: [
+    {
+      id: 'n1',
+      name: 'Gap Identification',
+      does: 'From the excel sheet, you need to help me identify the gaps. Primarily focus on O-B, B-F, etc. For the gaps that are flagged, help me drill down the customer/technology/part number.',
+      inputs: [{source: 'Daily Monitor Tool.xlsx', reads: 'Daily Monitor', status: 'upload', name: 'Daily Monitor Tool'}],
+      output: 'Flagged gaps',
+      status: 'draft',
+      trialResult: 'Gaps flagged by customer, technology and part number',
+    },
+    {
+      id: 'n2',
+      name: 'Root Cause Identification',
+      does: 'Help me go over my emails and see what might be the drivers of the gaps that you have identified in the last step. Help me look at the CASD sheet and also the MPS table to see if the discrepancy originates from them.',
+      inputs: [
+        {source: 'CASD.xlsx', reads: 'CASD', status: 'upload', name: 'CASD'},
+        {source: 'MPS.xlsx', reads: 'MPS', status: 'upload', name: 'MPS'},
+      ],
+      output: 'Gap drivers',
+      status: 'draft',
+      trialResult: 'Drivers found for each flagged gap',
+    },
+    {
+      id: 'n3',
+      name: 'Target Adjustment Logic',
+      does: 'For [customer] [node], if there are constraints, then look at the total number that we are expecting in the output and subtract it by how much the customer requires. Divide that number in half and set this as the new billing target.',
+      inputs: [],
+      output: 'NA billing targets',
+      status: 'draft',
+      trialResult: 'Adjusted billing targets proposed',
+    },
+  ],
+  uses: [],
+  shares: [],
+  runs: [],
+};
+
 /** Workflows that come with the prototype, in sidebar order. Built workflows are numbered after these. */
-export const PREFILLED_WORKFLOWS: Workflow[] = [MONTHLY_SALES_CLOSE, WEEKLY_REVENUE_REPORT, CUSTOMER_CHURN_LIST, AT_RISK_FOLLOW_UPS];
+export const PREFILLED_WORKFLOWS: Workflow[] = [MONTHLY_SALES_CLOSE, WEEKLY_REVENUE_REPORT, CUSTOMER_CHURN_LIST, AT_RISK_FOLLOW_UPS, NA_TARGET_ADJUSTMENT];
 
 /**
  * Apps the workspace admin has connected through MCP. Workflow inputs, tickets and the board's Input tiles

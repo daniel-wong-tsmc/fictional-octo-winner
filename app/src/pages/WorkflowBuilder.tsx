@@ -854,10 +854,18 @@ function startingBoard(startData?: string): BoardNode[] {
  * the Handoff. Its page and its Edit board both read this, so they always show the same tiles.
  */
 export function boardFromWorkflow(w: Workflow): SavedBoard {
-  const inputs: BoardNode[] = w.steps.flatMap(st => st.inputs.map((input, k) => ({id: `${st.id}-in-${k}`, input})))
-    .map(({id, input}, i) => ({
+  // Each input sits just left of the step it feeds, so its line never runs behind another tile. The first
+  // step's inputs stack in the first column, centred on the row of steps; a later step's inputs sit in the
+  // column of the step before it, above and below that step (one row up, one down, two up, ...).
+  const middle = 0;
+  const place = (stepIndex: number, k: number, count: number) =>
+    stepIndex === 0
+      ? {x: 0, y: middle + (k - (count - 1) / 2) * ROW}
+      : {x: COL * stepIndex, y: middle + (k % 2 === 0 ? -1 : 1) * (Math.floor(k / 2) + 1) * ROW};
+  const inputs: BoardNode[] = w.steps.flatMap((st, si) => st.inputs.map((input, k) => ({id: `${st.id}-in-${k}`, input, position: place(si, k, st.inputs.length)})))
+    .map(({id, input, position}) => ({
       id,
-      position: {x: 0, y: i * ROW},
+      position,
       step: {
         kind: 'input' as const,
         source: input.status === 'handoff' ? ('workflow' as const) : input.status === 'shared' ? ('shared' as const) : input.status === 'upload' ? ('upload' as const) : ('mcp' as const),
@@ -865,9 +873,9 @@ export function boardFromWorkflow(w: Workflow): SavedBoard {
         sheets: input.status === 'upload' ? [input.reads] : [],
         app: input.status === 'upload' ? '' : input.source,
         resource: input.status === 'upload' ? '' : input.reads,
+        ...(input.name ? {name: input.name} : {}),
       },
     }));
-  const middle = ((inputs.length - 1) * ROW) / 2;
   const steps: BoardNode[] = w.steps.map((st, i) => ({
     id: st.id,
     position: {x: COL * (i + 1), y: middle},

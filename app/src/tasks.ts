@@ -37,7 +37,7 @@ export function boardItems(tasks: WorkTask[], approved: number[], workflows: Boa
       const at = t.at ? shortDateTime(t.at) : undefined;
       const fromData = t.sharedDataId ? shared.find(d => d.id === t.sharedDataId) : undefined;
       if (fromData && t.state === 'notStarted') {
-        const source = {owner: personName(fromData.owner), sharedWorkflow: fromData.workflow, at: shortDateTime(fromData.lastRun.at)};
+        const source = {owner: personName(fromData.owner), at: shortDateTime(fromData.lastRun.at)};
         return {...base, ...source, state: fromData.lastRun.result === 'ready' ? 'dataReady' as const : 'dataFailed' as const};
       }
       if (t.state === 'scheduled') return {...base, state: 'scheduled' as const, schedule: w?.schedule, at};

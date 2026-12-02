@@ -109,6 +109,31 @@ const ENTRIES: Omit<SharedData, 'lastRun'>[] = [
       ],
     },
   },
+  {
+    id: 'd-na-monitor',
+    name: 'Daily Monitor Tool',
+    workflow: 'NA daily monitor export',
+    owner: PEOPLE[3],
+    format: 'Excel sheet',
+    runs: [
+      {started: '2026-11-18T07:00', finished: '2026-11-18T07:20', result: 'ready'},
+      {started: '2026-11-17T07:00', finished: '2026-11-17T07:18', result: 'ready'},
+      {started: '2026-11-16T07:00', finished: '2026-11-16T07:19', result: 'ready'},
+    ],
+    description: 'North America orders, billing and forecast by customer, node and part number, with the O-B and B-F gaps for each.',
+    updates: scheduleText({repeat: 'daily', time: '07:00'}),
+    preview: {
+      asOf: '2026-11-18T07:20',
+      columns: ['Customer', 'Node', 'Part number', 'Orders (O)', 'Billing (B)', 'Forecast (F)', 'O-B gap', 'B-F gap'],
+      rows: [
+        ['Customer A', 'N3', 'PN-30412', '12,400', '11,100', '11,800', '1,300', '-700'],
+        ['Customer B', 'N5', 'PN-50218', '8,600', '8,550', '9,200', '50', '-650'],
+        ['Customer C', 'N7', 'PN-70933', '5,200', '4,100', '4,300', '1,100', '-200'],
+        ['Customer D', 'N3', 'PN-30877', '3,900', '3,880', '3,850', '20', '30'],
+        ['Customer E', 'N5', 'PN-51104', '2,750', '2,200', '2,900', '550', '-700'],
+      ],
+    },
+  },
 ];
 
 export const SHARED_DATA: SharedData[] = ENTRIES.map(d => ({...d, lastRun: {result: d.runs[0].result, at: d.runs[0].finished}}));
