@@ -14,9 +14,10 @@ import {TASK_LIST, type WorkTask} from './workTasks';
 import {TaskPage, taskWorkflow, type TaskWorkflow} from './pages/TaskPage';
 import {attentionCount, boardItems, ticketRun, type BoardWorkflow, type TileRun} from './tasks';
 import {SEED_HANDOFFS, type Handoff} from './handoffs';
-import {SHARED_DATA, sharedById} from './sharedData';
+import {SHARED_DATA, sharedById, type SharedData} from './sharedData';
 import {SharedDataPage} from './pages/SharedDataPage';
-import {longDate, shortDate} from './dates';
+import type {WorkflowBoardItem} from '@workspace/astryx-workflows/components/WorkflowBoard';
+import {longDate, shortDate, shortDateTime} from './dates';
 import {RUN_DETAILS, failureKind, runHref, firstFailedTile, ranBetween, type TileRunDetail} from './runs';
 import {HomePage} from './pages/HomePage';
 import {HomePanel} from './pages/HomePanel';
@@ -26,7 +27,7 @@ import {CHATS} from './chats';
 import {BuiltWorkflowPage, LiveWorkflowPage} from './pages/WorkflowPages';
 import {NOW, isoMinute, timing} from './schedule';
 import {WorkflowsPage, type WorkflowListRow} from './pages/WorkflowsPage';
-import {PREFILLED_WORKFLOWS, PROFILES, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
+import {PREFILLED_WORKFLOWS, PROFILES, YOU, samePerson, type BuiltStage, type BuiltWorkflow, type Workflow as WorkflowData} from './workflow';
 import {useToast} from '@astryxdesign/core/Toast';
 import {loadState, saveState, clearState} from './saved';
 import {AlertDialog} from '@astryxdesign/core/AlertDialog';
@@ -203,16 +204,44 @@ export default function App() {
     ),
   );
 
+  /** A workflow's Output tile as last saved: its name, format, approver and who it sends to. */
+  const outputOf = (saved: SavedBoard) => {
+    const out = saved.board.find(n => n.step.kind === 'output');
+    return out?.step.kind === 'output' ? out.step : undefined;
+  };
   /** Who approves a workflow's output, from its saved Output tile; undefined when it goes out without approval. */
   const approverOf = (saved: SavedBoard) => {
-    const out = saved.board.find(n => n.step.kind === 'output');
-    return out?.step.kind === 'output' && out.step.needsOk ? out.step.approver.trim() || undefined : undefined;
+    const out = outputOf(saved);
+    return out?.needsOk ? out.approver.trim() || undefined : undefined;
   };
   // Home's board: every task, with each workflow's name, schedule, the shared data it reads and its approver.
   const boardWorkflows: BoardWorkflow[] = [
     ...prefilled.map(p => ({id: p.workflow.id, name: p.name, schedule: scheduleOf(p).schedule, isDraft: p.workflow.isDraft, sharedInputs: sharedInputsOf(p.saved), approver: approverOf(p.saved)})),
     ...built.map(w => ({id: w.id, name: w.name, schedule: w.schedule, sharedInputs: sharedInputsOf(w.saved as SavedBoard), approver: approverOf(w.saved as SavedBoard)})),
   ];
+  /** Every workflow's saved board, by id. */
+  const savedOf = (id: number | null) => prefilled.find(p => p.workflow.id === id)?.saved ?? (built.find(w => w.id === id)?.saved as SavedBoard | undefined);
+  /**
+   * An output this profile received: a task of one of your workflows whose step was approved (or that finished)
+   * and whose Output sends to this profile. It arrives as data shared with them, from you.
+   */
+  const received = PROFILES[0] === profile ? [] : tasks.flatMap(t => {
+    const saved = savedOf(t.workflowId);
+    const out = saved && outputOf(saved);
+    const ticket = t.ticketId !== undefined ? TICKETS[t.ticketId] : undefined;
+    const isSent = t.state === 'done' || (t.ticketId !== undefined && approved.includes(t.ticketId));
+    if (!out || !ticket || !isSent || !out.sendTo.some(p => samePerson(p, profile))) return [];
+    const sentAt = approved.includes(t.ticketId!) ? isoMinute(NOW) : t.at ?? isoMinute(NOW);
+    const sheet = ticket.sheets[ticket.outputs[0]?.sheet ?? ''];
+    const data: SharedData = {
+      id: `recv-${t.id}`, name: out.name, workflow: boardWorkflows.find(w => w.id === t.workflowId)?.name ?? '', owner: YOU, format: out.format,
+      runs: [{started: ticket.finishedAt ?? sentAt, finished: sentAt, result: 'ready'}], lastRun: {result: 'ready', at: sentAt},
+      description: `${ticket.outputs[0]?.name ?? out.name} from ${YOU}’s ${t.title}, sent once it was approved.`,
+      updates: boardWorkflows.find(w => w.id === t.workflowId)?.schedule ?? '',
+      preview: {asOf: sentAt, columns: sheet?.columns ?? [], rows: sheet?.rows ?? []},
+    };
+    return [data];
+  });
   /** Whether this profile approves the output of the workflow a step page belongs to. */
   const approvesTicket = (ticketId: number) => {
     const w = boardWorkflows.find(x => x.name === TICKETS[ticketId]?.workflow);
@@ -243,7 +272,8 @@ export default function App() {
           return t.ticketId !== undefined && !!w?.approver && samePerson(w.approver, profile) && (t.state === 'needsApproval' || t.state === 'done');
         }),
         approved, boardWorkflows, SHARED_DATA, profile,
-      ).map(item => ({...item, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}));
+      ).map((item): WorkflowBoardItem => ({...item, workflowOwner: YOU, href: `#ticket-${tasks.find(t => `task-${t.id}` === item.id)?.ticketId}`}))
+      .concat(received.map(d => ({id: d.id, title: d.name, workflow: '', state: 'dataReady' as const, owner: YOU, at: shortDateTime(d.lastRun.at), href: `#data-${d.id}`})));
   const openCount = attentionCount(homeItems);
   const isHome = route === 'home';
 
@@ -311,7 +341,8 @@ export default function App() {
     }
     const b = built.find(x => x.id === wid);
     if (b) return {title: 'Workflow', page: <BuiltWorkflowPage key={wid} workflow={b} onDelete={() => deleteBuilt(b)} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
-    const d = sharedById(r.match(/^data-(.+)$/)?.[1] ?? '');
+    const dataId = r.match(/^data-(.+)$/)?.[1] ?? '';
+    const d = sharedById(dataId) ?? received.find(x => x.id === dataId);
     if (d) return {title: 'Shared data', page: <SharedDataPage key={d.id} data={d} isInPanel={isInPanel} fullPageHref={`#${r}`} />};
     return null;
   };

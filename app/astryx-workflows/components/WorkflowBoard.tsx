@@ -7,7 +7,7 @@ import {ClickableCard} from '@astryxdesign/core/ClickableCard';
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {Icon} from '@astryxdesign/core/Icon';
-import {CalendarClock, CircleAlert, CircleCheck, Clock, Inbox, Workflow as WorkflowIcon} from 'lucide-react';
+import {CalendarClock, CircleAlert, CircleCheck, Clock, Inbox, User as UserIcon, Workflow as WorkflowIcon} from 'lucide-react';
 
 /** Where a workflow run stands. The board picks the lane and the wording from this. */
 export type WorkflowBoardState = 'scheduled' | 'unscheduled' | 'draft' | 'dataReady' | 'dataFailed' | 'upstreamFailed' | 'failed' | 'needsApproval' | 'missingData' | 'complete';
@@ -25,6 +25,11 @@ export type WorkflowBoardItem = {
   state: WorkflowBoardState;
   /** For a task made from shared data, and for one that didn't run because shared data failed: who owns the workflow that makes the data. */
   owner?: string;
+  /**
+   * Whose workflow it is, for a card about someone else's workflow (such as a step you approve for them). The
+   * card then reads title, workflow, owner, time: the owner takes the place of the status line.
+   */
+  workflowOwner?: string;
   /** For a step that needs approval from someone else: who. The card then says it waits for them. */
   waitingFor?: string;
   /** The step the card is about, counting from 1, and how many steps the workflow has. */
@@ -118,7 +123,14 @@ function BoardCard({item}: {item: WorkflowBoardItem}) {
           <Text type="supporting">{item.workflow || 'No workflow yet'}</Text>
         </HStack>
       )}
-      <Text type="supporting">{boardLine(item)}</Text>
+      {item.workflowOwner ? (
+        <HStack gap={1} vAlign="center">
+          <Icon icon={UserIcon} size="xsm" color="secondary" />
+          <Text type="supporting">Owner: {item.workflowOwner}</Text>
+        </HStack>
+      ) : (
+        <Text type="supporting">{boardLine(item)}</Text>
+      )}
       <HStack gap={1} vAlign="center">
         <Icon icon={Clock} size="xsm" color="secondary" />
         <Text type="supporting" hasTabularNumbers>{boardWhen(item)}</Text>

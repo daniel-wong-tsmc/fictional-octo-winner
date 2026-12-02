@@ -16,7 +16,7 @@ export default {
     ],
   },
   props: [
-    {name: 'items', type: 'WorkflowBoardItem[]', description: 'Cards, one per task: id, title (the task’s name), workflow (empty when none is picked yet), state, and optionally owner, waitingFor, stepNumber and stepCount, schedule, at (date and time) and href.', required: true},
+    {name: 'items', type: 'WorkflowBoardItem[]', description: 'Cards, one per task: id, title (the task’s name), workflow (empty when none is picked yet), state, and optionally owner, waitingFor, workflowOwner (someone else’s workflow: the card then reads title, workflow, Owner, time), stepNumber and stepCount, schedule, at (date and time) and href.', required: true},
   ],
   examples: [
     {

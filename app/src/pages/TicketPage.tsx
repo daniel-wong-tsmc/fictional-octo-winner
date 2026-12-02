@@ -367,7 +367,7 @@ export function TicketPage({
                   onApprove(id);
                   let dismiss = () => {};
                   dismiss = toast({
-                    body: `Approved. Sent to ${destinations.length ? destinations.join(', ') : 'the next step'}.`,
+                    body: `Approved. Sent to ${destinations.length ? destinations.join(', ') : 'the next step'}`.replace(/\.?$/, '.'),
                     autoHideDuration: 10000,
                     endContent: (
                       <Button

@@ -76,8 +76,11 @@ export const firstName = (person: string) => person.split(/[ ,(]/)[0];
 export const YOU = firstName(PEOPLE[0]);
 /** Whether two names are the same person, by first name: "Daniel (you)" and "Daniel" are; "YF C." and "YH H." aren't. */
 export const samePerson = (a: string, b: string) => firstName(a).toLowerCase() === firstName(b).toLowerCase();
-/** Profiles the sidebar can switch between: you, and YF C., who approves NA Target Adjustment. */
-export const PROFILES = [PEOPLE[0], PEOPLE[4]];
+/**
+ * Profiles the sidebar can switch between: you; YF C., who approves NA Target Adjustment's output; and WH H.,
+ * who receives it once approved.
+ */
+export const PROFILES = [PEOPLE[0], PEOPLE[4], PEOPLE[5]];
 
 export const MONTHLY_SALES_CLOSE: Workflow = {
   id: 1,
