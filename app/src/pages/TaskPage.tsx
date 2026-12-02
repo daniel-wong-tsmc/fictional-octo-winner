@@ -4,20 +4,21 @@ import {Icon} from '@astryxdesign/core/Icon';
 import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {Selector} from '@astryxdesign/core/Selector';
-import {FileInput} from '@astryxdesign/core/FileInput';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
+import {Layout, LayoutContent, LayoutFooter} from '@astryxdesign/core/Layout';
 import {List, ListItem} from '@astryxdesign/core/List';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {DateInput} from '@astryxdesign/core/DateInput';
 import {Tokenizer} from '@astryxdesign/core/Tokenizer';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Paperclip, Play, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
+import {ArrowLeftRight, ArrowUpRight, CalendarCheck, Inbox, ChevronRight, Database, FilePlus, History, Play, Plug, Upload, User, Workflow as WorkflowIcon} from 'lucide-react';
 import {OverviewDetails, OverviewFrame, OverviewHeading, OverviewSection, overviewMarkdown} from '@workspace/astryx-workflows/components/WorkflowOverview';
 import {StatusText, STATUSES} from '@workspace/astryx-workflows/components/StatusText';
 import {tileText, type WorkflowTileContent} from '@workspace/astryx-workflows/components/WorkflowTile';
 import {TASK_STATUS, hasRun, isOverdue, sendToChanged, taskDue, type WorkTask} from '../workTasks';
 import {shortDate, shortDateTime} from '../dates';
-import {SEND_SOURCE} from './WorkflowBuilder';
+import {InputPanel, SEND_SOURCE, blankInput, inputContent, inputReady, type InputStep} from './WorkflowBuilder';
 import {personName, sharedById, sharedFrom, sharedHref} from '../sharedData';
 
 /** A workflow a task can run, with its input tiles, as the task page needs it. */
@@ -27,6 +28,14 @@ export type TaskWorkflow = {id: number; name: string; isDraft?: boolean; schedul
 export function taskWorkflow(id: number, name: string, schedule: string, tiles: {id: string; content: WorkflowTileContent}[], isDraft?: boolean): TaskWorkflow {
   const sendTo = [...new Set(tiles.flatMap(t => (t.content.kind === 'output' ? t.content.sendTo : [])))];
   return {id, name, isDraft, schedule, inputs: tiles.filter(t => t.content.kind === 'input'), sendTo};
+}
+
+/** Which icon a task's data shows, by where it comes from: the same three choices as an Input tile. */
+const SOURCE_ICON = {upload: Upload, mcp: Plug, shared: Inbox, workflow: WorkflowIcon} as const;
+/** A task's data in the words its Input tile would use: its Name and Data type. */
+function describe(step: InputStep): {name: string; type: string} {
+  const {details} = tileText(inputContent(step));
+  return {name: details.find(x => x.label === 'Name')?.value ?? '', type: details.find(x => x.label === 'Data type')?.value ?? ''};
 }
 
 /** "Runs Dec 1, 08:00", "Finished Nov 9, 10:05": when the task runs, or when its run ended. */
@@ -41,24 +50,26 @@ export function taskWhen(t: WorkTask): string {
  * for this task only, in place of an input's usual source) and who gets its output. Opens in the side panel
  * from Home, like every page there.
  */
-export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onImport, onExtraFiles, onChange, isInPanel, fullPageHref}: {
+export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onImport, onExtraInputs, onChange, isInPanel, fullPageHref}: {
   task: WorkTask;
   workflows: TaskWorkflow[];
   /** The task's run on the board, when it has one. */
   runHref?: string;
   onRename: (title: string) => void;
   onSetWorkflow: (workflowId: number) => void;
-  /** A file for one input, for this task only; null goes back to the input's usual source. */
-  onImport: (inputId: string, fileName: string | null) => void;
-  /** The task's added files, beyond its workflow's inputs: the whole new list. */
-  onExtraFiles: (fileNames: string[]) => void;
+  /** Data for one input, for this task only; null goes back to the input's usual source. */
+  onImport: (inputId: string, data: InputStep | null) => void;
+  /** The task's added data, beyond its workflow's inputs: the whole new list. */
+  onExtraInputs: (data: InputStep[]) => void;
   /** Owner, due date, what it covers, and who it sends to for this task only. */
   onChange: (change: Partial<WorkTask>) => void;
   isInPanel?: boolean;
   fullPageHref?: string;
 }) {
   const toast = useToast();
-  const [picking, setPicking] = useState<string | null>(null);
+  // The Add data or Replace data dialog: which input it replaces (or 'new', or an added one by index) and the
+  // data being picked, with the same choices as an Input tile on the board.
+  const [editing, setEditing] = useState<{target: string; index?: number; step: InputStep} | null>(null);
   // A task made from shared data: that data is its first input, whatever workflow it runs.
   const shared = task.sharedDataId ? sharedById(task.sharedDataId) : undefined;
   const sharedRow = shared && (
@@ -79,7 +90,7 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
   );
   const workflow = workflows.find(w => w.id === task.workflowId) ?? null;
   const locked = hasRun(task);
-  const extra = task.extraFiles ?? [];
+  const extra = task.extraInputs ?? [];
   const importedCount = Object.keys(task.imports).length;
   const dataCount = importedCount + extra.length;
   const status = workflow?.isDraft && !locked ? 'draft' : TASK_STATUS[task.state];
@@ -154,84 +165,61 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
         </VStack>
       </OverviewSection>
 
-      <OverviewSection title="Input data" description="Each input uses its usual source. Import a file to replace one for this task only, or add more files for its AI steps to read. The workflow and its other tasks don’t change.">
+      <OverviewSection title="Input data" description="Each input uses its usual source. Replace one for this task only, or add more data for its AI steps to read, with the same choices as an Input tile. The workflow and its other tasks don’t change.">
         {workflow ? (
           <VStack gap={3}>
-          <List hasDividers edge="bleed">
-            {sharedRow}
-            {workflow.inputs.map(input => {
-              const {title, details: d} = tileText(input.content);
-              const imported = task.imports[input.id];
-              return (
+            <List hasDividers edge="bleed">
+              {sharedRow}
+              {workflow.inputs.map(input => {
+                const {title, details: d} = tileText(input.content);
+                const replaced = task.imports[input.id];
+                return (
+                  <ListItem
+                    key={input.id}
+                    align="first-line"
+                    startContent={<Icon icon={replaced ? SOURCE_ICON[replaced.source ?? 'upload'] : Database} color="secondary" />}
+                    label={<Text weight="medium">{replaced ? describe(replaced).name : title}</Text>}
+                    description={
+                      <Text type="supporting">
+                        {replaced
+                          ? `For this task only, in place of ${title}. Data type: ${describe(replaced).type}`
+                          : `Usual source. ${d.map(x => `${x.label}: ${x.value}`).filter(x => !x.endsWith(title)).join('. ')}`}
+                      </Text>
+                    }
+                    endContent={
+                      locked ? undefined : (
+                        <HStack gap={1}>
+                          {replaced && <Button label="Use usual source" variant="ghost" size="sm" onClick={() => onImport(input.id, null)} />}
+                          <Button label="Replace data" size="sm" icon={<Icon icon={ArrowLeftRight} />} onClick={() => setEditing({target: input.id, step: replaced ?? blankInput()})} />
+                        </HStack>
+                      )
+                    }
+                  />
+                );
+              })}
+              {extra.map((step, i) => (
                 <ListItem
-                  key={input.id}
+                  key={`extra-${i}`}
                   align="first-line"
-                  startContent={<Icon icon={imported ? Upload : Database} color="secondary" />}
-                  label={<Text weight="medium">{imported ?? title}</Text>}
-                  description={
-                    <Text type="supporting">
-                      {imported ? `Imported for this task, in place of ${title}` : `Usual source. ${d.map(x => `${x.label}: ${x.value}`).filter(x => !x.endsWith(title)).join('. ')}`}
-                    </Text>
-                  }
+                  startContent={<Icon icon={SOURCE_ICON[step.source ?? 'upload']} color="secondary" />}
+                  label={<Text weight="medium">{describe(step).name}</Text>}
+                  description={<Text type="supporting">{`Added for this task. Its AI steps can read it. Data type: ${describe(step).type}`}</Text>}
                   endContent={
-                    locked ? undefined : picking === input.id ? (
-                      <FileInput
-                        label={`Import data for ${title}`}
-                        isLabelHidden
-                        accept=".xlsx,.xls,.csv"
-                        width={220}
-                        value={null}
-                        onChange={files => {
-                          const f = Array.isArray(files) ? files[0] : files;
-                          if (f) {
-                            onImport(input.id, f.name);
-                            setPicking(null);
-                            toast({body: `${f.name} is this task’s data for ${title}.`});
-                          }
-                        }}
-                      />
-                    ) : (
+                    locked ? undefined : (
                       <HStack gap={1}>
-                        {imported && <Button label="Use usual source" variant="ghost" size="sm" onClick={() => onImport(input.id, null)} />}
-                        <Button label="Import data" size="sm" icon={<Icon icon={Upload} />} onClick={() => setPicking(input.id)} />
+                        <Button label="Remove" variant="ghost" size="sm" onClick={() => onExtraInputs(extra.filter((_, k) => k !== i))} />
+                        <Button label="Change" size="sm" onClick={() => setEditing({target: 'new', index: i, step})} />
                       </HStack>
                     )
                   }
                 />
-              );
-            })}
-            {extra.map(name => (
-              <ListItem
-                key={`extra-${name}`}
-                align="first-line"
-                startContent={<Icon icon={Paperclip} color="secondary" />}
-                label={<Text weight="medium">{name}</Text>}
-                description={<Text type="supporting">Added for this task. Its AI steps can read it.</Text>}
-                endContent={locked ? undefined : <Button label="Remove" variant="ghost" size="sm" onClick={() => onExtraFiles(extra.filter(x => x !== name))} />}
-              />
-            ))}
-          </List>
-          {!locked && (picking === 'extra' ? (
-            <FileInput
-              label="Add files for this task"
-              isLabelHidden
-              isMultiple
-              accept=".xlsx,.xls,.csv,.pdf,.docx,.txt"
-              value={[]}
-              onChange={files => {
-                const names = (Array.isArray(files) ? files : files ? [files] : []).map(f => f.name).filter(n => !extra.includes(n));
-                if (names.length) {
-                  onExtraFiles([...extra, ...names]);
-                  setPicking(null);
-                  toast({body: names.length === 1 ? `${names[0]} is added to this task.` : `${names.length} files are added to this task.`});
-                }
-              }}
-            />
-          ) : (
-            <HStack>
-              <Button label="Add file" size="sm" icon={<Icon icon={FilePlus} />} onClick={() => setPicking('extra')} />
-            </HStack>
-          ))}
+              ))}
+            </List>
+            {!locked && (
+              <HStack>
+                <Button label="Add data" size="sm" icon={<Icon icon={FilePlus} />} onClick={() => setEditing({target: 'new', step: blankInput()})} />
+              </HStack>
+            )}
           </VStack>
         ) : (
           <VStack gap={3}>
@@ -240,6 +228,42 @@ export function TaskPage({task, workflows, runHref, onRename, onSetWorkflow, onI
           </VStack>
         )}
       </OverviewSection>
+
+      {editing && (
+        <Dialog isOpen onOpenChange={open => !open && setEditing(null)} width={520} purpose="form">
+          <Layout
+            height="auto"
+            header={
+              <DialogHeader
+                title={editing.target === 'new' ? (editing.index === undefined ? 'Add data for this task' : 'Change data for this task') : `Replace ${tileText(workflow?.inputs.find(x => x.id === editing.target)?.content ?? inputContent(editing.step)).title} for this task`}
+                subtitle="The same choices as an Input tile. Only this task uses it; the workflow and its other tasks don’t change."
+                onOpenChange={open => !open && setEditing(null)}
+              />
+            }
+            content={<LayoutContent padding={4}><InputPanel step={editing.step} onChange={step => setEditing({...editing, step})} /></LayoutContent>}
+            footer={
+              <LayoutFooter padding={4}>
+                <HStack gap={2} hAlign="end">
+                  <Button label="Cancel" variant="ghost" onClick={() => setEditing(null)} />
+                  <Button
+                    label={editing.target === 'new' && editing.index === undefined ? 'Add' : 'Use for this task'}
+                    variant="primary"
+                    isDisabled={!inputReady(editing.step)}
+                    onClick={() => {
+                      const {target, index, step} = editing;
+                      if (target !== 'new') onImport(target, step);
+                      else if (index === undefined) onExtraInputs([...extra, step]);
+                      else onExtraInputs(extra.map((x, k) => (k === index ? step : x)));
+                      setEditing(null);
+                      toast({body: `${describe(step).name} is this task’s data.`});
+                    }}
+                  />
+                </HStack>
+              </LayoutFooter>
+            }
+          />
+        </Dialog>
+      )}
 
       <OverviewSection title="Sends to" description="Follows its workflow’s Output, so a change there reaches this task too. Change who gets this task’s output here; the workflow and its other tasks don’t change.">
         {workflow ? (

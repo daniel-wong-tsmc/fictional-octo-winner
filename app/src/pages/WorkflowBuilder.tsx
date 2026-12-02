@@ -62,7 +62,8 @@ type StepKind = 'input' | 'instructions' | 'output';
  * source 'shared' reads data someone else's workflow shares with you (SHARED_DATA): app is their workflow,
  * resource the data.
  */
-type InputStep = {
+/** An Input tile's settings: where its data comes from. Tasks use the same shape for data they add or replace. */
+export type InputStep = {
   kind: 'input'; source: 'upload' | 'mcp' | 'workflow' | 'shared' | null; fileName: string; sheets: string[]; app: string; resource: string;
   /** The name people give it, shown on its tile and on tasks in place of the file or data name. Empty: that name. */
   name?: string;
@@ -332,7 +333,31 @@ function SourceChoice({icon, label, title, description, onClick}: {icon: typeof 
 /** An Input step that reads data someone else's workflow shares with you. */
 const sharedInput = (d: SharedData): InputStep => ({kind: 'input', source: 'shared', fileName: '', sheets: [], app: d.workflow, resource: d.name});
 
-function InputPanel({step, onChange}: {step: InputStep; onChange: (s: InputStep) => void}) {
+/** An Input with no source picked yet. */
+export const blankInput = (): InputStep => ({kind: 'input', source: null, fileName: '', sheets: [], app: '', resource: ''});
+/** Whether an Input has everything it needs: a file, or an app and what to read, or shared data. */
+export const inputReady = (s: InputStep) => isReady(s);
+/** What an Input tile shows (Data type, Name), so a task's data reads the same as the tile. */
+export function inputContent(s: InputStep): WorkflowTileContent {
+  return {
+    kind: 'input',
+    source: s.source === 'upload' ? s.fileName : s.source ? s.app : '',
+    via: s.source,
+    label: s.name?.trim() || undefined,
+    reads: s.source === 'upload' ? s.sheets.join(', ') : s.source ? s.resource : '',
+    // Data another workflow passes on says what form it comes in: that workflow's Output format.
+    format: s.source === 'shared' ? sharedByName(s.resource)?.format
+      : s.source === 'workflow' ? PREFILLED_WORKFLOWS.find(w => w.name === s.app)?.outputFormat
+      : undefined,
+  };
+}
+
+/**
+ * Where an Input's data comes from: Upload Excel, Connect an app (MCP) or Data shared with you, then that
+ * source's settings. The board's tile panel and a task's Add data and Replace data dialogs all use this, so
+ * both offer the same choices.
+ */
+export function InputPanel({step, onChange}: {step: InputStep; onChange: (s: InputStep) => void}) {
   const toast = useToast();
   const chooseUpload = () => onChange({...step, source: 'upload', ...UPLOAD_EXAMPLE});
   const chooseApp = () => onChange({...step, source: 'mcp', app: 'Google Drive', resource: 'FY26 targets.xlsx'});
@@ -1357,17 +1382,7 @@ function tileContents(board: BoardNode[], links: Link[]): Map<string, WorkflowTi
   for (const n of board) {
     const s = n.step;
     if (s.kind === 'input') {
-      contents.set(n.id, {
-        kind: 'input',
-        source: s.source === 'upload' ? s.fileName : s.source ? s.app : '',
-        via: s.source,
-        label: s.name?.trim() || undefined,
-        reads: s.source === 'upload' ? s.sheets.join(', ') : s.source ? s.resource : '',
-        // Data another workflow passes on says what form it comes in: that workflow's Handoff format.
-        format: s.source === 'shared' ? sharedByName(s.resource)?.format
-          : s.source === 'workflow' ? PREFILLED_WORKFLOWS.find(w => w.name === s.app)?.outputFormat
-          : undefined,
-      });
+      contents.set(n.id, inputContent(s));
     } else if (s.kind === 'instructions') {
       contents.set(n.id, {kind: 'step', number: number.get(n.id) ?? 0, name: s.name.trim() || undefined, instructions: s.text});
     } else {

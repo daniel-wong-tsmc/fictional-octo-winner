@@ -298,13 +298,13 @@ export default function App() {
             runHref={w && runIndex >= 0 && RUN_DETAILS[w.id]?.[task.period!] ? runHref(w.id, runIndex) : undefined}
             onRename={title => updateTask(task.id, {title})}
             onSetWorkflow={workflowId => updateTask(task.id, {workflowId, imports: {}, sendToAdded: undefined, sendToRemoved: undefined})}
-            onImport={(inputId, fileName) => {
+            onImport={(inputId, data) => {
               const imports = {...task.imports};
-              if (fileName) imports[inputId] = fileName;
+              if (data) imports[inputId] = data;
               else delete imports[inputId];
               updateTask(task.id, {imports});
             }}
-            onExtraFiles={extraFiles => updateTask(task.id, {extraFiles})}
+            onExtraInputs={extraInputs => updateTask(task.id, {extraInputs})}
             onChange={change => updateTask(task.id, change)}
             isInPanel={isInPanel}
             fullPageHref={`#${r}`}

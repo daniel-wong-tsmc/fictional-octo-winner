@@ -4,6 +4,10 @@
 
 import type {StatusKey} from '@workspace/astryx-workflows/components/StatusText';
 import {NOW} from './schedule';
+import type {InputStep} from './pages/WorkflowBuilder';
+
+/** An uploaded Excel file as task data, in the same shape as an Input tile. */
+const uploaded = (fileName: string, sheets: string[]): InputStep => ({kind: 'input', source: 'upload', fileName, sheets, app: '', resource: ''});
 
 /**
  * Where a task stands. scheduled: waits for its workflow's next run. notStarted: added by someone and not run
@@ -31,10 +35,13 @@ export type WorkTask = {
   period?: string;
   /** The step page that needs the person, for a task that needs approval or failed at a step. */
   ticketId?: number;
-  /** Data imported for this task only, by input tile id: the file it uses instead of the input's usual source. */
-  imports: Record<string, string>;
-  /** More files added for this task only, beyond the workflow's inputs. Its AI steps can read them. */
-  extraFiles?: string[];
+  /**
+   * Data for this task only, by input tile id, in place of that input's usual source. Picked with the same
+   * choices as an Input tile (Upload Excel, Connect an app, Data shared with you).
+   */
+  imports: Record<string, InputStep>;
+  /** More data added for this task only, beyond the workflow's inputs, with the same choices. Its AI steps can read it. */
+  extraInputs?: InputStep[];
   /** When its output is needed, "YYYY-MM-DD". Unset: two business days after it runs. */
   due?: string;
   /**
@@ -51,7 +58,7 @@ export type WorkTask = {
 export const TASK_LIST: WorkTask[] = [
   // Monthly sales close (workflow 1): each month's close, plus a one-off rerun of October on restated orders.
   {id: 'oct-close', title: 'October close', workflowId: 1, origin: 'schedule', state: 'needsApproval', at: '2026-11-02T08:30', period: 'October 2026', ticketId: 3, imports: {}, feeds: [], createdAt: '2026-10-01T09:12'},
-  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': 'EMEA orders, restated Oct 2026.xlsx'}, extraFiles: ['EMEA restatement note.pdf'], due: '2026-11-24', sendToRemoved: ['finance@company.com'], feeds: [], createdAt: '2026-11-17T15:20'},
+  {id: 'oct-close-restated', title: 'October close, restated EMEA orders', workflowId: 1, origin: 'manual', state: 'notStarted', imports: {'s1-in-0': uploaded('EMEA orders, restated Oct 2026.xlsx', ['Orders'])}, extraInputs: [uploaded('EMEA restatement detail.xlsx', ['Restated orders'])], due: '2026-11-24', sendToRemoved: ['finance@company.com'], feeds: [], createdAt: '2026-11-17T15:20'},
   {id: 'nov-close', title: 'November close', workflowId: 1, origin: 'schedule', state: 'scheduled', at: '2026-12-01T08:00', imports: {}, feeds: [], createdAt: '2026-11-02T08:30'},
   {id: 'sep-close', title: 'September close', workflowId: 1, origin: 'schedule', state: 'done', at: '2026-10-01T09:12', period: 'September 2026', imports: {}, feeds: [], createdAt: '2026-09-02T14:40'},
   // Weekly revenue report (workflow 2): each week's report feeds that month's close its total revenue.
